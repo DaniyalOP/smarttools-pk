@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Eraser, Paintbrush, RotateCcw, Sparkles, Undo2, Wand2 } from 'lucide-react';
+import { ChevronDown, Download, Eraser, Paintbrush, RotateCcw, Sparkles, Undo2, Upload, Wand2 } from 'lucide-react';
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useProgress } from '../../../context/ProgressContext';
 import { formatBytes, triggerBlobDownload } from '../../../utils/format';
@@ -7,13 +7,13 @@ import { FileDropzone } from '../../ui/FileDropzone';
 import { StatusBanner } from '../../ui/StatusBanner';
 
 const btnPrimary =
-  'btn-3d-primary inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-bold text-white cursor-pointer whitespace-nowrap';
+  'btn-3d-primary inline-flex items-center justify-center gap-1.5 rounded-xl disabled:opacity-45 disabled:cursor-not-allowed px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-white cursor-pointer whitespace-nowrap';
 const btnSecondary =
-  'btn-3d-secondary inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#111926] hover:bg-slate-100 dark:hover:bg-[#182436] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap';
+  'btn-3d-secondary inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#111926] hover:bg-slate-100 dark:hover:bg-[#182436] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap';
 const btnActive =
-  'inline-flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 px-4 py-2 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap';
 const inputCls =
-  'h-10 rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none';
+  'h-8 rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#0A101D] px-2.5 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none';
 
 function colorDistance(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
   const dr = r1 - r2;
@@ -223,6 +223,7 @@ export function ImageBackgroundRemoverTool() {
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number; scale: number } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const originalRef = useRef<ImageData | null>(null);
   const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const historyRef = useRef<ImageData[]>([]);
@@ -499,202 +500,89 @@ export function ImageBackgroundRemoverTool() {
       : undefined;
 
   return (
-    <div className="space-y-6">
-      <StatusBanner variant="info">
-        Runs 100% free inside your browser using edge-connected flood fill and Magic Wand color removal. Best results on solid, studio, product, or high-contrast backgrounds. Complex photos with busy scenery may need manual wand clicks.
-      </StatusBanner>
-
-      <FileDropzone
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
         accept="image/png,image/jpeg,image/webp"
-        maxSizeMB={25}
-        files={file ? [file] : []}
-        onFiles={loadSelectedFile}
-        onRemoveFile={() => {
-          setFile(null);
-          setDims(null);
-          setStatusMsg(null);
-          setOutputSize(null);
-          originalRef.current = null;
-          historyRef.current = [];
-          setHistoryCount(0);
+        className="hidden"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) void loadSelectedFile([picked]);
+          e.target.value = '';
         }}
       />
 
+      {!file && (
+        <FileDropzone
+          accept="image/png,image/jpeg,image/webp"
+          maxSizeMB={25}
+          label="Tap or drop photo to remove background"
+          hint="PNG, JPG, WEBP · Auto & Manual Brush"
+          files={[]}
+          onFiles={loadSelectedFile}
+        />
+      )}
+
       {error && <StatusBanner variant="error">{error}</StatusBanner>}
 
-      <div className={file ? 'space-y-5' : 'hidden'}>
-        {/* Mode Switcher: Auto Full Background vs Manual Draw/Erase */}
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => setToolMode('auto')}
-            className={toolMode === 'auto' ? btnPrimary : btnSecondary}
-          >
-            <Sparkles className="w-4 h-4" />
-            Auto Remove Full Background
-          </button>
-          <button
-            type="button"
-            onClick={() => setToolMode('manual')}
-            className={toolMode === 'manual' ? btnPrimary : btnSecondary}
-          >
-            <Paintbrush className="w-4 h-4" />
-            Draw / Erase Manually (Brush)
-          </button>
-        </div>
-
-        {toolMode === 'auto' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-                <span>Color Tolerance</span>
-                <span className="tabular-nums font-mono">{tolerance}</span>
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={120}
-                value={tolerance}
-                onChange={(e) => setTolerance(Number(e.target.value))}
-                className="w-full accent-emerald-500"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-                <span>Edge Feather</span>
-                <span className="tabular-nums font-mono">{feather} px</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={4}
-                value={feather}
-                onChange={(e) => setFeather(Number(e.target.value))}
-                className="w-full accent-emerald-500"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Magic Wand Mode</label>
-              <div className="relative">
-                <select
-                  value={wandMode}
-                  onChange={(e) => setWandMode(e.target.value as 'contiguous' | 'global')}
-                  className={`${inputCls} w-full appearance-none pr-10 font-medium cursor-pointer`}
-                >
-                  <option value="contiguous">Contiguous (Connected)</option>
-                  <option value="global">Global (All Matching)</option>
-                </select>
-                <ChevronDown className="pointer-events-none w-5 h-5 stroke-[2.5] text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              </div>
-            </div>
-
-            <div className="flex items-end">
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 h-10 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={decontaminate}
-                  onChange={(e) => setDecontaminate(e.target.checked)}
-                  className="rounded accent-emerald-500 h-4 w-4"
-                />
-                Clean halo / edge fringe
-              </label>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-emerald-400/45 bg-emerald-50/40 dark:bg-[#0b1f1c] p-4">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-emerald-100">
-                <span>Brush Size (Erase / Restore)</span>
-                <span className="tabular-nums font-mono text-emerald-600 dark:text-emerald-300">{brushSize} px</span>
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={140}
-                value={brushSize}
-                onChange={(e) => setBrushSize(Number(e.target.value))}
-                className="w-full accent-emerald-500"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-end gap-2">
-              <button
-                type="button"
-                onClick={() => setManualAction('erase')}
-                className={manualAction === 'erase' ? btnActive : btnSecondary}
-              >
-                <Eraser className="w-4 h-4" /> Erase Background
-              </button>
-              <button
-                type="button"
-                onClick={() => setManualAction('restore')}
-                className={manualAction === 'restore' ? btnActive : btnSecondary}
-              >
-                <Paintbrush className="w-4 h-4" /> Restore Photo
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={handleAutoRemove} disabled={busy} className={btnPrimary}>
-            <Sparkles className="w-4 h-4" />
-            {busy ? 'Processing…' : 'Remove Full Background'}
-          </button>
-          <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary}>
-            <Undo2 className="w-4 h-4" /> Undo ({historyCount})
-          </button>
-          <button type="button" onClick={handleReset} className={btnSecondary}>
-            <RotateCcw className="w-4 h-4" /> Reset
-          </button>
-          <button type="button" onClick={handleDownload} disabled={busy} className={btnPrimary}>
-            <Download className="w-4 h-4" /> Download PNG {outputSize ? `(${formatBytes(outputSize)})` : ''}
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-          <span className="font-bold">Output background:</span>
-          {(['transparent', 'white', 'black', 'custom'] as const).map((opt) => (
+      <div
+        className={file ? 'space-y-2.5' : 'hidden'}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped && dropped.type.startsWith('image/')) void loadSelectedFile([dropped]);
+        }}
+      >
+        {/* Top compact toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
-              key={opt}
               type="button"
-              onClick={() => setBgPreview(opt)}
-              className={`rounded-lg border px-3 py-1.5 capitalize cursor-pointer font-semibold transition-colors ${
-                bgPreview === opt
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
-                  : 'border-slate-300 dark:border-[#2a3b57] hover:bg-slate-100 dark:hover:bg-[#152038]'
-              }`}
+              onClick={() => setToolMode('auto')}
+              className={toolMode === 'auto' ? btnPrimary : btnSecondary}
             >
-              {opt}
+              <Sparkles className="w-3.5 h-3.5" />
+              Auto
             </button>
-          ))}
-          {bgPreview === 'custom' && (
-            <input
-              type="color"
-              value={customBgColor}
-              onChange={(e) => setCustomBgColor(e.target.value)}
-              className="h-7 w-9 rounded border border-slate-300 dark:border-[#1B263B] cursor-pointer"
-              aria-label="Custom background color"
-            />
-          )}
-          <span className="ml-auto inline-flex items-center gap-1.5 font-mono">
-            <Wand2 className="w-3.5 h-3.5" /> Last color:
-            <span className="inline-block h-3.5 w-3.5 rounded border border-slate-400" style={{ backgroundColor: detectedHex }} />
-            {detectedHex}
-          </span>
+            <button
+              type="button"
+              onClick={() => setToolMode('manual')}
+              className={toolMode === 'manual' ? btnPrimary : btnSecondary}
+            >
+              <Paintbrush className="w-3.5 h-3.5" />
+              Brush
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary} title="Undo last step">
+              <Undo2 className="w-3.5 h-3.5" />
+              <span className="tabular-nums">{historyCount}</span>
+            </button>
+            <button type="button" onClick={handleReset} className={btnSecondary} title="Reset image">
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={btnSecondary}
+              title="Change photo"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Change</span>
+            </button>
+          </div>
         </div>
 
-        {statusMsg && <StatusBanner variant="success">{statusMsg}</StatusBanner>}
-
+        {/* Canvas sits directly where the upload box was */}
         <div
-          className={`overflow-auto rounded-xl border border-slate-200 dark:border-[#1B263B] p-4 flex items-center justify-center ${
+          className={`relative overflow-hidden rounded-xl border border-slate-200 dark:border-[#1B263B] p-1.5 sm:p-2.5 flex items-center justify-center min-h-[220px] ${
             bgPreview === 'transparent' ? 'checker-bg' : ''
           }`}
           style={bgPreviewStyle}
         >
-          <div className="relative inline-block leading-none touch-none select-none">
+          <div className="relative inline-block leading-none touch-none select-none max-w-full">
             <canvas
               ref={canvasRef}
               onPointerDown={handleBgPointerDown}
@@ -705,7 +593,7 @@ export function ImageBackgroundRemoverTool() {
                 handleBgPointerUp();
                 setCursorPos(null);
               }}
-              className={`block max-w-full max-h-[560px] object-contain rounded shadow-sm ${
+              className={`block max-w-full max-h-[48vh] sm:max-h-[500px] w-auto h-auto object-contain rounded shadow-sm ${
                 toolMode === 'manual' ? 'cursor-none' : 'cursor-crosshair'
               }`}
               title={
@@ -729,14 +617,148 @@ export function ImageBackgroundRemoverTool() {
               />
             )}
           </div>
+          {statusMsg && (
+            <div className="pointer-events-none absolute top-2 left-2 right-2 flex justify-center">
+              <span className="rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-medium text-white backdrop-blur-sm truncate max-w-full">
+                {statusMsg}
+              </span>
+            </div>
+          )}
         </div>
-        {dims && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            {toolMode === 'manual'
-              ? `Manual brush mode: draw over the image to ${manualAction === 'erase' ? 'erase background' : 'restore original pixels'}. Working canvas: ${dims.w} × ${dims.h}px.`
-              : `Tip: Click "Remove Full Background" or click any leftover color patch. Working canvas: ${dims.w} × ${dims.h}px.`}
-          </p>
+
+        {/* Compact controls directly below canvas */}
+        {toolMode === 'auto' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-2.5">
+            <div className="space-y-0.5">
+              <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <span>Tolerance</span>
+                <span className="tabular-nums font-mono">{tolerance}</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={120}
+                value={tolerance}
+                onChange={(e) => setTolerance(Number(e.target.value))}
+                className="w-full accent-emerald-500 h-4"
+              />
+            </div>
+
+            <div className="space-y-0.5">
+              <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <span>Feather</span>
+                <span className="tabular-nums font-mono">{feather}px</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={4}
+                value={feather}
+                onChange={(e) => setFeather(Number(e.target.value))}
+                className="w-full accent-emerald-500 h-4"
+              />
+            </div>
+
+            <div className="relative flex items-center">
+              <select
+                value={wandMode}
+                onChange={(e) => setWandMode(e.target.value as 'contiguous' | 'global')}
+                aria-label="Magic Wand Mode"
+                className={`${inputCls} w-full appearance-none pr-8 font-medium cursor-pointer`}
+              >
+                <option value="contiguous">Connected</option>
+                <option value="global">All Matching</option>
+              </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 stroke-[2.5] text-emerald-500 absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            </div>
+
+            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={decontaminate}
+                onChange={(e) => setDecontaminate(e.target.checked)}
+                className="rounded accent-emerald-500 h-3.5 w-3.5"
+              />
+              Clean halo
+            </label>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-emerald-400/45 bg-emerald-50/40 dark:bg-[#0b1f1c] p-2.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setManualAction('erase')}
+                className={manualAction === 'erase' ? btnActive : btnSecondary}
+              >
+                <Eraser className="w-3.5 h-3.5" /> Erase
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualAction('restore')}
+                className={manualAction === 'restore' ? btnActive : btnSecondary}
+              >
+                <Paintbrush className="w-3.5 h-3.5" /> Restore
+              </button>
+            </div>
+            <div className="flex-1 min-w-[140px] flex items-center gap-2">
+              <span className="text-[11px] font-bold text-slate-800 dark:text-emerald-100 whitespace-nowrap">
+                Size <span className="font-mono text-emerald-600 dark:text-emerald-300">{brushSize}</span>
+              </span>
+              <input
+                type="range"
+                min={5}
+                max={140}
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
+                className="w-full accent-emerald-500 h-4"
+              />
+            </div>
+          </div>
         )}
+
+        {/* Primary action + BG color row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={handleAutoRemove} disabled={busy} className={btnPrimary}>
+              <Sparkles className="w-3.5 h-3.5" />
+              {busy ? 'Working…' : 'Remove BG'}
+            </button>
+            <button type="button" onClick={handleDownload} disabled={busy} className={btnSecondary}>
+              <Download className="w-3.5 h-3.5" /> PNG {outputSize ? `(${formatBytes(outputSize)})` : ''}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1 text-[11px]">
+            {(['transparent', 'white', 'black', 'custom'] as const).map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setBgPreview(opt)}
+                title={`${opt} background`}
+                className={`rounded-lg border px-2 py-1 capitalize cursor-pointer font-semibold transition-colors ${
+                  bgPreview === opt
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
+                    : 'border-slate-300 dark:border-[#2a3b57] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152038]'
+                }`}
+              >
+                {opt === 'transparent' ? 'None' : opt === 'custom' ? 'Color' : opt}
+              </button>
+            ))}
+            {bgPreview === 'custom' && (
+              <input
+                type="color"
+                value={customBgColor}
+                onChange={(e) => setCustomBgColor(e.target.value)}
+                className="h-6 w-7 rounded border border-slate-300 dark:border-[#1B263B] cursor-pointer"
+                aria-label="Custom background color"
+              />
+            )}
+            <span className="ml-1 inline-flex items-center" title={`Last color: ${detectedHex}`}>
+              <Wand2 className="w-3 h-3 text-slate-400 mr-0.5" />
+              <span className="inline-block h-3.5 w-3.5 rounded border border-slate-400" style={{ backgroundColor: detectedHex }} />
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -912,6 +934,7 @@ export function ImageObjectRemoverTool() {
 
   const imageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const originalRef = useRef<ImageData | null>(null);
   const historyRef = useRef<ImageData[]>([]);
   const maskHistoryRef = useRef<ImageData[]>([]);
@@ -1138,124 +1161,95 @@ export function ImageObjectRemoverTool() {
   }, [file, clearMask]);
 
   return (
-    <div className="space-y-6">
-      <StatusBanner variant="info">
-        Runs 100% free in your browser using multi-pass boundary diffusion inpainting. Best for removing text, watermarks, dust spots, wires, and small objects on sky, walls, grass, or uniform surfaces.
-      </StatusBanner>
-
-      <FileDropzone
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
         accept="image/png,image/jpeg,image/webp"
-        maxSizeMB={25}
-        files={file ? [file] : []}
-        onFiles={loadSelectedFile}
-        onRemoveFile={() => {
-          setFile(null);
-          setDims(null);
-          setStatusMsg(null);
-          originalRef.current = null;
-          historyRef.current = [];
-          setHistoryCount(0);
+        className="hidden"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) void loadSelectedFile([picked]);
+          e.target.value = '';
         }}
       />
 
+      {!file && (
+        <FileDropzone
+          accept="image/png,image/jpeg,image/webp"
+          maxSizeMB={25}
+          label="Tap or drop photo to remove object"
+          hint="PNG, JPG, WEBP · Brush & Undo"
+          files={[]}
+          onFiles={loadSelectedFile}
+        />
+      )}
+
       {error && <StatusBanner variant="error">{error}</StatusBanner>}
 
-      <div className={file ? 'space-y-5' : 'hidden'}>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-              <span>Brush Size</span>
-              <span className="tabular-nums font-mono text-emerald-600 dark:text-emerald-300">{brushSize} px</span>
-            </div>
-            <input
-              type="range"
-              min={6}
-              max={120}
-              value={brushSize}
-              onChange={(e) => setBrushSize(Number(e.target.value))}
-              className="w-full accent-emerald-500"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Fill Direction</label>
-            <div className="relative">
-              <select
-                value={direction}
-                onChange={(e) => setDirection(e.target.value as InpaintDirection)}
-                className={`${inputCls} w-full appearance-none pr-10 font-medium cursor-pointer`}
-              >
-                <option value="auto">Auto (All Sides)</option>
-                <option value="horizontal">Horizontal (Left / Right)</option>
-                <option value="vertical">Vertical (Top / Bottom)</option>
-              </select>
-              <ChevronDown className="pointer-events-none w-5 h-5 stroke-[2.5] text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-              <span>Texture Grain</span>
-              <span className="tabular-nums font-mono">{grain}</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={8}
-              value={grain}
-              onChange={(e) => setGrain(Number(e.target.value))}
-              className="w-full accent-emerald-500"
-            />
-          </div>
-
-          <div className="flex items-end gap-2">
+      <div
+        className={file ? 'space-y-2.5' : 'hidden'}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped && dropped.type.startsWith('image/')) void loadSelectedFile([dropped]);
+        }}
+      >
+        {/* Top compact toolbar right above canvas */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setDrawMode('brush')}
               className={drawMode === 'brush' ? btnActive : btnSecondary}
             >
-              <Paintbrush className="w-4 h-4" /> Brush
+              <Paintbrush className="w-3.5 h-3.5" /> Brush
             </button>
             <button
               type="button"
               onClick={() => setDrawMode('eraser')}
               className={drawMode === 'eraser' ? btnActive : btnSecondary}
             >
-              <Eraser className="w-4 h-4" /> Eraser
+              <Eraser className="w-3.5 h-3.5" /> Eraser
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleUndoMaskStroke}
+              disabled={maskHistoryCount === 0}
+              className={btnSecondary}
+              title="Undo last brush stroke"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span className="text-[11px]">Stroke</span>
+              <span className="tabular-nums opacity-75">({maskHistoryCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className={btnSecondary}
+              title="Reset image"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={btnSecondary}
+              title="Change photo"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Change</span>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={handleRemoveObject} disabled={busy || !hasMask} className={btnPrimary}>
-            <Sparkles className="w-4 h-4" />
-            {busy ? 'Removing…' : 'Remove Object'}
-          </button>
-          <button type="button" onClick={handleUndoMaskStroke} disabled={maskHistoryCount === 0} className={btnSecondary}>
-            <Undo2 className="w-4 h-4" /> Undo Stroke ({maskHistoryCount})
-          </button>
-          <button type="button" onClick={clearMask} disabled={!hasMask} className={btnSecondary}>
-            Clear Mask
-          </button>
-          <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary}>
-            <Undo2 className="w-4 h-4" /> Undo Image ({historyCount})
-          </button>
-          <button type="button" onClick={handleReset} className={btnSecondary}>
-            <RotateCcw className="w-4 h-4" /> Reset
-          </button>
-          <button type="button" onClick={() => void handleDownload('image/png')} disabled={busy} className={btnSecondary}>
-            <Download className="w-4 h-4" /> Download PNG
-          </button>
-          <button type="button" onClick={() => void handleDownload('image/jpeg')} disabled={busy} className={btnSecondary}>
-            <Download className="w-4 h-4" /> Download JPG
-          </button>
-        </div>
-
-        {statusMsg && <StatusBanner variant="success">{statusMsg}</StatusBanner>}
-
-        <div className="overflow-auto rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-100/60 dark:bg-[#060A12] p-4 flex items-center justify-center">
-          <div className="relative inline-block leading-none touch-none select-none">
-            <canvas ref={imageCanvasRef} className="block max-w-full max-h-[580px] rounded shadow-sm" />
+        {/* Canvas replaces the upload box directly */}
+        <div className="relative overflow-hidden rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-100/60 dark:bg-[#060A12] p-1.5 sm:p-2.5 flex items-center justify-center min-h-[220px]">
+          <div className="relative inline-block leading-none touch-none select-none max-w-full">
+            <canvas ref={imageCanvasRef} className="block max-w-full max-h-[48vh] sm:max-h-[520px] w-auto h-auto rounded shadow-sm" />
             <canvas
               ref={maskCanvasRef}
               onPointerDown={onPointerDown}
@@ -1283,12 +1277,83 @@ export function ImageObjectRemoverTool() {
               />
             )}
           </div>
+          {statusMsg && (
+            <div className="pointer-events-none absolute top-2 left-2 right-2 flex justify-center">
+              <span className="rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-medium text-white backdrop-blur-sm truncate max-w-full">
+                {statusMsg}
+              </span>
+            </div>
+          )}
         </div>
-        {dims && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            Tip: Use Brush Size to control how wide you paint. Made a mistake? Use "Undo Stroke" before removing, or "Undo Image" after removing. Canvas: {dims.w} × {dims.h}px.
-          </p>
-        )}
+
+        {/* Compact brush & fill options strip directly below canvas */}
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-2.5">
+          <div className="flex-1 min-w-[140px] flex items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+              Brush <span className="font-mono text-emerald-600 dark:text-emerald-300">{brushSize}</span>
+            </span>
+            <input
+              type="range"
+              min={6}
+              max={120}
+              value={brushSize}
+              onChange={(e) => setBrushSize(Number(e.target.value))}
+              className="w-full accent-emerald-500 h-4"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              value={direction}
+              onChange={(e) => setDirection(e.target.value as InpaintDirection)}
+              aria-label="Fill Direction"
+              className={`${inputCls} appearance-none pr-8 font-medium cursor-pointer`}
+            >
+              <option value="auto">Fill: Auto</option>
+              <option value="horizontal">Fill: Left/Right</option>
+              <option value="vertical">Fill: Top/Bottom</option>
+            </select>
+            <ChevronDown className="pointer-events-none w-4 h-4 stroke-[2.5] text-emerald-500 absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          </div>
+
+          <div className="flex items-center gap-1.5 min-w-[100px]">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+              Grain <span className="font-mono">{grain}</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={8}
+              value={grain}
+              onChange={(e) => setGrain(Number(e.target.value))}
+              className="w-16 accent-emerald-500 h-4"
+            />
+          </div>
+        </div>
+
+        {/* Primary action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={handleRemoveObject} disabled={busy || !hasMask} className={btnPrimary}>
+              <Sparkles className="w-3.5 h-3.5" />
+              {busy ? 'Removing…' : 'Remove Object'}
+            </button>
+            <button type="button" onClick={clearMask} disabled={!hasMask} className={btnSecondary}>
+              Clear
+            </button>
+            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary} title="Undo last object removal">
+              <Undo2 className="w-3.5 h-3.5" /> Img ({historyCount})
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => void handleDownload('image/png')} disabled={busy} className={btnSecondary}>
+              <Download className="w-3.5 h-3.5" /> PNG
+            </button>
+            <button type="button" onClick={() => void handleDownload('image/jpeg')} disabled={busy} className={btnSecondary}>
+              <Download className="w-3.5 h-3.5" /> JPG
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

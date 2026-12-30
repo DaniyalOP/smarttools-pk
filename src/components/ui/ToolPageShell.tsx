@@ -17,19 +17,19 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
     : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div className="mx-auto max-w-6xl px-3 sm:px-6 lg:px-8 py-4 sm:py-7">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-6">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mb-2.5">
         <Link to="/" className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
           Home
         </Link>
-        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+        <ChevronRight className="w-3 h-3" aria-hidden="true" />
         <Link to="/all-tools" className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
           All Tools
         </Link>
         {category && (
           <>
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ChevronRight className="w-3 h-3" aria-hidden="true" />
             <Link
               to={`/category/${category.slug}`}
               className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
@@ -38,73 +38,79 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
             </Link>
           </>
         )}
-        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+        <ChevronRight className="w-3 h-3" aria-hidden="true" />
         <span className="text-slate-900 dark:text-slate-100 font-medium">{tool.name}</span>
       </nav>
 
-      {/* Header */}
-      <header className="mb-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2">
-          <span>{category?.name}</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
-            Local browser processing
+      {/* Compact Header */}
+      <header className="mb-3.5 sm:mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white text-balance">
+            {tool.name}
+          </h1>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            Private · In-Browser
           </span>
-          {tool.status === 'coming-soon' && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-amber-600 dark:text-amber-400 font-medium">Coming Soon</span>
-            </>
-          )}
-          {tool.status === 'limited' && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-blue-600 dark:text-blue-400 font-medium">Browser Format Limits</span>
-            </>
-          )}
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-          {tool.name}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="mt-1 max-w-2xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-snug line-clamp-2 sm:line-clamp-none">
           {tool.shortDescription}
         </p>
+        {(tool.status === 'coming-soon' || tool.status === 'limited') && (
+          <div className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold">
+            {tool.status === 'coming-soon' && (
+              <span className="text-amber-600 dark:text-amber-400">Coming Soon</span>
+            )}
+            {tool.status === 'limited' && (
+              <span className="text-blue-600 dark:text-blue-400">Browser Format Limits</span>
+            )}
+          </div>
+        )}
       </header>
 
-      {tool.limitationNote && (
-        <div className="mb-6">
-          <StatusBanner variant={tool.status === 'coming-soon' ? 'warning' : 'info'} title={tool.status === 'coming-soon' ? 'Requirements & Status' : 'Processing Note'}>
+      {tool.status === 'coming-soon' && tool.limitationNote && (
+        <div className="mb-4">
+          <StatusBanner variant="warning" title="Requirements & Status">
             {tool.limitationNote}
           </StatusBanner>
         </div>
       )}
 
-      {/* Tutorial Video / Quick Guide */}
-      <ToolTutorialSection tool={tool} />
-
-      {/* Workspace */}
-      <section className="rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 sm:p-7">
+      {/* Workspace — immediately visible on first mobile screen */}
+      <section className="rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3 sm:p-5">
         {children}
       </section>
 
       {/* Prominent 3D Back to Home Action */}
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+      <div className="mt-5 sm:mt-7 flex flex-wrap items-center justify-center gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 px-7 py-3.5 text-sm sm:text-base font-extrabold text-slate-950 shadow-[0_6px_0_#b45309,0_0_26px_rgba(245,158,11,0.42)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_#b45309]"
+          className="inline-flex items-center gap-2 rounded-2xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 px-5 sm:px-7 py-2.5 sm:py-3 text-sm sm:text-base font-extrabold text-slate-950 shadow-[0_5px_0_#b45309,0_0_22px_rgba(245,158,11,0.38)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_#b45309]"
         >
-          <ArrowLeft className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
-          <Home className="w-5 h-5 stroke-[2.4]" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.6]" aria-hidden="true" />
+          <Home className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.4]" aria-hidden="true" />
           Back to Home
         </Link>
         <Link
           to="/all-tools"
-          className="btn-3d-primary inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 px-6 py-3.5 text-sm sm:text-base font-extrabold text-white"
+          className="btn-3d-primary inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 px-5 sm:px-6 py-2.5 sm:py-3 text-sm sm:text-base font-extrabold text-white"
         >
           Browse All Tools
         </Link>
       </div>
+
+      {/* Quick Guide moved below workspace so tools stay on the first screen */}
+      <div className="mt-8">
+        <ToolTutorialSection tool={tool} />
+      </div>
+
+      {tool.status !== 'coming-soon' && tool.limitationNote && (
+        <div className="mt-5">
+          <StatusBanner variant="info" title="Processing Note">
+            {tool.limitationNote}
+          </StatusBanner>
+        </div>
+      )}
 
       {/* About & FAQs */}
       <section className="mt-12 grid gap-10 lg:grid-cols-5 border-t border-slate-200 dark:border-[#1B263B] pt-10">

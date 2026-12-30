@@ -105,7 +105,7 @@ function ImageConvertCompressTool({
   const savings = file && outputBlob ? ((file.size - outputBlob.size) / file.size) * 100 : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <FileDropzone
         accept={
           slug === 'jpg-to-png' || slug === 'jpg-to-webp'
@@ -222,21 +222,21 @@ function ImageConvertCompressTool({
             {dims && ` · ${dims.outW}×${dims.outH} px`}
           </StatusBanner>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             {sourceUrl && (
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Original ({formatBytes(file.size)})</p>
-                <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-2 flex items-center justify-center min-h-[200px]">
-                  <img src={sourceUrl} alt="Original upload preview" className="max-h-72 object-contain rounded" />
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Original ({formatBytes(file.size)})</p>
+                <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-1.5 flex items-center justify-center min-h-[120px]">
+                  <img src={sourceUrl} alt="Original upload preview" className="max-h-44 sm:max-h-72 object-contain rounded" />
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Output {ext.toUpperCase()} ({formatBytes(outputBlob.size)})
+            <div className="space-y-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {ext.toUpperCase()} ({formatBytes(outputBlob.size)})
               </p>
-              <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-2 flex items-center justify-center min-h-[200px]">
-                <img src={outputUrl} alt="Processed image preview" className="max-h-72 object-contain rounded" />
+              <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-1.5 flex items-center justify-center min-h-[120px]">
+                <img src={outputUrl} alt="Processed image preview" className="max-h-44 sm:max-h-72 object-contain rounded" />
               </div>
             </div>
           </div>
@@ -338,7 +338,7 @@ function ImageResizerTool() {
   const ext = format === 'image/jpeg' ? 'jpg' : format === 'image/webp' ? 'webp' : 'png';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <FileDropzone
         accept="image/jpeg,image/png,image/webp"
         files={file ? [file] : []}
@@ -490,7 +490,7 @@ function ImageCropperTool() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <FileDropzone
         accept="image/*"
         files={file ? [file] : []}
@@ -503,43 +503,10 @@ function ImageCropperTool() {
 
       {file && nat.w > 0 && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { label: 'Full', fn: () => setCrop({ x: 0, y: 0, w: nat.w, h: nat.h }) },
-              { label: '1:1 Square', fn: () => applyAspect(1) },
-              { label: '4:3', fn: () => applyAspect(4 / 3) },
-              { label: '16:9', fn: () => applyAspect(16 / 9) },
-              { label: '9:16 Story', fn: () => applyAspect(9 / 16) },
-            ].map((p) => (
-              <button key={p.label} type="button" onClick={p.fn} className={btnSecondary}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-              Start X ({crop.x}px)
-              <input type="number" min={0} max={nat.w - 1} value={crop.x} onChange={(e) => setCrop({ ...crop, x: Math.max(0, Number(e.target.value)) })} className={inputCls} />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-              Start Y ({crop.y}px)
-              <input type="number" min={0} max={nat.h - 1} value={crop.y} onChange={(e) => setCrop({ ...crop, y: Math.max(0, Number(e.target.value)) })} className={inputCls} />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-              Width ({crop.w}px)
-              <input type="number" min={1} max={nat.w} value={crop.w} onChange={(e) => setCrop({ ...crop, w: Math.max(1, Number(e.target.value)) })} className={inputCls} />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-              Height ({crop.h}px)
-              <input type="number" min={1} max={nat.h} value={crop.h} onChange={(e) => setCrop({ ...crop, h: Math.max(1, Number(e.target.value)) })} className={inputCls} />
-            </label>
-          </div>
-
           {sourceUrl && (
-            <div className="flex justify-center rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-950/60 p-4">
+            <div className="flex justify-center rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-950/60 p-2 sm:p-3">
               <div className="relative inline-block max-w-full overflow-hidden">
-                <img src={sourceUrl} alt="Crop guide preview" className="block max-h-80 w-auto object-contain select-none" />
+                <img src={sourceUrl} alt="Crop guide preview" className="block max-h-[44vh] sm:max-h-80 w-auto object-contain select-none" />
                 <div
                   className="pointer-events-none absolute border-2 border-blue-400 shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]"
                   style={{
@@ -553,9 +520,41 @@ function ImageCropperTool() {
             </div>
           )}
 
-          <button type="button" onClick={handleCrop} className={btnPrimary}>
-            Crop Image
-          </button>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: 'Full', fn: () => setCrop({ x: 0, y: 0, w: nat.w, h: nat.h }) },
+              { label: '1:1', fn: () => applyAspect(1) },
+              { label: '4:3', fn: () => applyAspect(4 / 3) },
+              { label: '16:9', fn: () => applyAspect(16 / 9) },
+              { label: '9:16', fn: () => applyAspect(9 / 16) },
+            ].map((p) => (
+              <button key={p.label} type="button" onClick={p.fn} className={`${btnSecondary} px-3 py-1.5 text-xs`}>
+                {p.label}
+              </button>
+            ))}
+            <button type="button" onClick={handleCrop} className={`${btnPrimary} px-4 py-1.5 text-xs ml-auto`}>
+              Crop Image
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <label className="space-y-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Start X ({crop.x}px)
+              <input type="number" min={0} max={nat.w - 1} value={crop.x} onChange={(e) => setCrop({ ...crop, x: Math.max(0, Number(e.target.value)) })} className={inputCls} />
+            </label>
+            <label className="space-y-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Start Y ({crop.y}px)
+              <input type="number" min={0} max={nat.h - 1} value={crop.y} onChange={(e) => setCrop({ ...crop, y: Math.max(0, Number(e.target.value)) })} className={inputCls} />
+            </label>
+            <label className="space-y-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Width ({crop.w}px)
+              <input type="number" min={1} max={nat.w} value={crop.w} onChange={(e) => setCrop({ ...crop, w: Math.max(1, Number(e.target.value)) })} className={inputCls} />
+            </label>
+            <label className="space-y-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Height ({crop.h}px)
+              <input type="number" min={1} max={nat.h} value={crop.h} onChange={(e) => setCrop({ ...crop, h: Math.max(1, Number(e.target.value)) })} className={inputCls} />
+            </label>
+          </div>
         </>
       )}
 
@@ -683,7 +682,7 @@ function ImageFilterTransformTool({ mode }: { mode: 'rotate' | 'flip' | 'blur' |
   }, [file, angle, flipH, flipV, blurPx, contrast, wmText, wmColor, wmOpacity, wmSize, wmPosition]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <FileDropzone
         accept="image/*"
         files={file ? [file] : []}
@@ -697,56 +696,62 @@ function ImageFilterTransformTool({ mode }: { mode: 'rotate' | 'flip' | 'blur' |
         }}
       />
 
+      {outputBlob && outputUrl && file && (
+        <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-2 flex justify-center">
+          <img src={outputUrl} alt="Edited image preview" className="max-h-[46vh] sm:max-h-96 object-contain rounded" />
+        </div>
+      )}
+
       {file && mode === 'rotate' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap gap-1.5">
             {[90, 180, 270, -90].map((deg) => (
-              <button key={deg} type="button" onClick={() => setAngle(deg)} className={deg === angle ? btnPrimary : btnSecondary}>
+              <button key={deg} type="button" onClick={() => setAngle(deg)} className={`${deg === angle ? btnPrimary : btnSecondary} px-3 py-1.5 text-xs`}>
                 {deg}°
               </button>
             ))}
           </div>
-          <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-1">
-            Custom Angle: <span className="tabular-nums font-semibold text-slate-900 dark:text-white">{angle}°</span>
+          <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-0.5">
+            Angle: <span className="tabular-nums font-semibold text-slate-900 dark:text-white">{angle}°</span>
             <input type="range" min={-180} max={180} value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="w-full accent-blue-600" />
           </label>
         </div>
       )}
 
       {file && mode === 'flip' && (
-        <div className="flex flex-wrap gap-6">
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
             <input type="checkbox" checked={flipH} onChange={(e) => setFlipH(e.target.checked)} className="accent-blue-600 w-4 h-4" />
-            Flip Horizontally (Mirror)
+            Flip Horizontal
           </label>
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
             <input type="checkbox" checked={flipV} onChange={(e) => setFlipV(e.target.checked)} className="accent-blue-600 w-4 h-4" />
-            Flip Vertically
+            Flip Vertical
           </label>
         </div>
       )}
 
       {file && mode === 'blur' && (
-        <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-1">
+        <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-0.5">
           Blur Strength: <span className="tabular-nums font-semibold text-slate-900 dark:text-white">{blurPx}px</span>
           <input type="range" min={1} max={40} value={blurPx} onChange={(e) => setBlurPx(Number(e.target.value))} className="w-full accent-blue-600" />
         </label>
       )}
 
       {file && mode === 'grayscale' && (
-        <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-1">
+        <label className="block max-w-md text-xs font-medium text-slate-600 dark:text-slate-300 space-y-0.5">
           Contrast: <span className="tabular-nums font-semibold text-slate-900 dark:text-white">{contrast}%</span>
           <input type="range" min={60} max={200} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} className="w-full accent-blue-600" />
         </label>
       )}
 
       {file && mode === 'watermark' && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end">
-          <label className="sm:col-span-2 space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5 items-end">
+          <label className="sm:col-span-2 space-y-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
             Watermark Text
             <input type="text" value={wmText} onChange={(e) => setWmText(e.target.value)} className={inputCls} />
           </label>
-          <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="space-y-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
             Position
             <select value={wmPosition} onChange={(e) => setWmPosition(e.target.value as typeof wmPosition)} className={inputCls}>
               <option value="bottom-right">Bottom Right</option>
@@ -755,18 +760,18 @@ function ImageFilterTransformTool({ mode }: { mode: 'rotate' | 'flip' | 'blur' |
               <option value="tiled">Tiled Diagonal</option>
             </select>
           </label>
-          <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="space-y-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
             Opacity ({wmOpacity}%)
-            <input type="range" min={5} max={100} value={wmOpacity} onChange={(e) => setWmOpacity(Number(e.target.value))} className="w-full accent-blue-600 mt-2" />
+            <input type="range" min={5} max={100} value={wmOpacity} onChange={(e) => setWmOpacity(Number(e.target.value))} className="w-full accent-blue-600 mt-1" />
           </label>
           <div className="flex items-end gap-2">
-            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="space-y-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
               Color
-              <input type="color" value={wmColor} onChange={(e) => setWmColor(e.target.value)} className="h-10 w-12 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-transparent cursor-pointer" />
+              <input type="color" value={wmColor} onChange={(e) => setWmColor(e.target.value)} className="h-9 w-11 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-transparent cursor-pointer" />
             </label>
-            <label className="flex-1 space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="flex-1 space-y-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
               Size ({wmSize})
-              <input type="range" min={16} max={120} value={wmSize} onChange={(e) => setWmSize(Number(e.target.value))} className="w-full accent-blue-600 mt-2" />
+              <input type="range" min={16} max={120} value={wmSize} onChange={(e) => setWmSize(Number(e.target.value))} className="w-full accent-blue-600 mt-1" />
             </label>
           </div>
         </div>
@@ -775,18 +780,13 @@ function ImageFilterTransformTool({ mode }: { mode: 'rotate' | 'flip' | 'blur' |
       {error && <StatusBanner variant="error">{error}</StatusBanner>}
 
       {outputBlob && outputUrl && file && (
-        <div className="space-y-4">
-          <div className="checker-bg rounded-xl border border-slate-200 dark:border-[#1B263B] p-3 flex justify-center">
-            <img src={outputUrl} alt="Edited image preview" className="max-h-96 object-contain rounded" />
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => triggerBlobDownload(outputBlob, replaceFileExt(`${file.name.replace(/\.[^.]+$/, '')}-${mode}`, 'png'))} className={btnPrimary}>
-              <Download className="w-4 h-4" /> Download PNG ({formatBytes(outputBlob.size)})
-            </button>
-            <button type="button" onClick={() => { setFile(null); setOutputBlob(null); }} className={btnSecondary}>
-              <RotateCcw className="w-4 h-4" /> Clear
-            </button>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => triggerBlobDownload(outputBlob, replaceFileExt(`${file.name.replace(/\.[^.]+$/, '')}-${mode}`, 'png'))} className={`${btnPrimary} px-4 py-2 text-xs sm:text-sm`}>
+            <Download className="w-4 h-4" /> Download PNG ({formatBytes(outputBlob.size)})
+          </button>
+          <button type="button" onClick={() => { setFile(null); setOutputBlob(null); }} className={`${btnSecondary} px-3 py-2 text-xs sm:text-sm`}>
+            <RotateCcw className="w-4 h-4" /> Clear
+          </button>
         </div>
       )}
     </div>
