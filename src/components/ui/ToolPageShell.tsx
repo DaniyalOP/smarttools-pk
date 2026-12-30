@@ -6,6 +6,7 @@ import { getToolsByCategory } from '../../data/tools';
 import type { ToolDefinition } from '../../types/tool';
 import { StatusBanner } from './StatusBanner';
 import { ToolCard } from './ToolCard';
+import { ToolTutorialSection } from './ToolTutorialSection';
 
 export function ToolPageShell({ tool, children }: { tool: ToolDefinition; children: ReactNode }) {
   const category = getCategoryBySlug(tool.category);
@@ -78,6 +79,9 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
           </StatusBanner>
         </div>
       )}
+
+      {/* Tutorial Video / Quick Guide */}
+      <ToolTutorialSection tool={tool} />
 
       {/* Workspace */}
       <section className="rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 sm:p-7">

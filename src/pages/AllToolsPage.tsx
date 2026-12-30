@@ -1,12 +1,14 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ToolCard } from '../components/ui/ToolCard';
+import { usePlatform } from '../context/PlatformContext';
 import { CATEGORIES } from '../data/categories';
 import { getPrimaryUniqueTools, searchTools } from '../data/tools';
 import type { CategorySlug } from '../types/tool';
 import { applySeo } from '../utils/seo';
 
 export function AllToolsPage() {
+  const { isToolVisible } = usePlatform();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategorySlug | 'all'>('all');
 
@@ -18,15 +20,18 @@ export function AllToolsPage() {
     });
   }, []);
 
-  const allCount = getPrimaryUniqueTools().length;
+  const allCount = useMemo(
+    () => getPrimaryUniqueTools().filter((t) => isToolVisible(t.canonicalSlug || t.slug)).length,
+    [isToolVisible],
+  );
 
   const filtered = useMemo(() => {
-    const base = searchTools(query);
+    const base = searchTools(query).filter((t) => isToolVisible(t.canonicalSlug || t.slug));
     if (selectedCategory === 'all') return base;
     return base.filter(
       (t) => t.category === selectedCategory || t.secondaryCategories?.includes(selectedCategory)
     );
-  }, [query, selectedCategory]);
+  }, [query, selectedCategory, isToolVisible]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">

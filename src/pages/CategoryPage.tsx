@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ToolCard } from '../components/ui/ToolCard';
+import { usePlatform } from '../context/PlatformContext';
 import { getCategoryBySlug } from '../data/categories';
 import { getToolsByCategory } from '../data/tools';
 import { getCategoryVisual } from '../utils/categoryTheme';
@@ -10,9 +11,12 @@ import { applySeo } from '../utils/seo';
 import { NotFoundPage } from './NotFoundPage';
 
 export function CategoryPage() {
+  const { isToolVisible } = usePlatform();
   const { slug } = useParams<{ slug: string }>();
   const category = slug ? getCategoryBySlug(slug) : undefined;
-  const tools = category ? getToolsByCategory(category.slug) : [];
+  const tools = category
+    ? getToolsByCategory(category.slug).filter((t) => isToolVisible(t.canonicalSlug || t.slug))
+    : [];
 
   useEffect(() => {
     if (category) {

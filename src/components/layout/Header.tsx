@@ -1,4 +1,4 @@
-import { Menu, Moon, Sun, Wrench, X } from 'lucide-react';
+import { Menu, Moon, ShieldCheck, Sun, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { to: '/categories', label: 'Categories' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
+  { to: '/admin', label: 'Admin' },
 ];
 
 export function Header() {
@@ -32,20 +33,27 @@ export function Header() {
         </Link>
 
         {/* Desktop Nav */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6">
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-5">
           {NAV_LINKS.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.to === '/'}
               className={({ isActive }) =>
-                `text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`
+                link.to === '/admin'
+                  ? `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'border-amber-400 bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        : 'border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+                    }`
+                  : `text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`
               }
             >
+              {link.to === '/admin' && <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
               {link.label}
             </NavLink>
           ))}
@@ -92,13 +100,20 @@ export function Header() {
                 end={link.to === '/'}
                 onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#19212C]'
-                  }`
+                  link.to === '/admin'
+                    ? `flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold transition-colors ${
+                        isActive
+                          ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+                      }`
+                    : `rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#19212C]'
+                      }`
                 }
               >
+                {link.to === '/admin' && <ShieldCheck className="w-4 h-4" aria-hidden="true" />}
                 {link.label}
               </NavLink>
             ))}

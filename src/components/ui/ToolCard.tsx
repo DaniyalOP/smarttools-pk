@@ -1,15 +1,18 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Play } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { usePlatform } from '../../context/PlatformContext';
 import { getCategoryBySlug } from '../../data/categories';
 import type { ToolDefinition } from '../../types/tool';
 import { getCategoryVisual } from '../../utils/categoryTheme';
 import { CategoryIcon } from './CategoryIcon';
 
 export function ToolCard({ tool, showCategory = true }: { tool: ToolDefinition; showCategory?: boolean }) {
+  const { getToolConfig } = usePlatform();
   const category = getCategoryBySlug(tool.category);
   const visual = getCategoryVisual(tool.category);
   const targetSlug = tool.canonicalSlug || tool.slug;
+  const hasVideo = Boolean(getToolConfig(targetSlug)?.tutorialVideoUrl);
 
   const neonStyle = {
     '--tile-bottom': visual.neonBottom,
@@ -45,15 +48,26 @@ export function ToolCard({ tool, showCategory = true }: { tool: ToolDefinition; 
         </p>
       </div>
 
-      {(showCategory || tool.status !== 'live') && (
-        <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300/80 truncate">
-          {showCategory && category && <span className="truncate">{category.shortName}</span>}
-          {showCategory && category && tool.status !== 'live' && <span aria-hidden="true">·</span>}
-          {tool.status === 'coming-soon' && (
-            <span className="text-amber-600 dark:text-amber-300 font-bold">Soon</span>
-          )}
-          {tool.status === 'limited' && (
-            <span className="text-emerald-600 dark:text-emerald-300 font-bold">Local</span>
+      {(showCategory || tool.status !== 'live' || hasVideo) && (
+        <div className="mt-3 flex items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300/80">
+          <div className="flex items-center gap-1.5 truncate">
+            {showCategory && category && <span className="truncate">{category.shortName}</span>}
+            {showCategory && category && tool.status !== 'live' && <span aria-hidden="true">·</span>}
+            {tool.status === 'coming-soon' && (
+              <span className="text-amber-600 dark:text-amber-300 font-bold">Soon</span>
+            )}
+            {tool.status === 'limited' && (
+              <span className="text-emerald-600 dark:text-emerald-300 font-bold">Local</span>
+            )}
+          </div>
+          {hasVideo && (
+            <span
+              title="Includes tutorial video"
+              className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-300 font-bold shrink-0"
+            >
+              <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+              Video
+            </span>
           )}
         </div>
       )}

@@ -49,6 +49,7 @@ export function Footer() {
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Platform</h3>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
               <li><Link to="/all-tools" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">All Tools</Link></li>
+              <li><Link to="/admin" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors font-medium">Admin Panel</Link></li>
               <li><Link to="/about" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">About Us</Link></li>
               <li><Link to="/contact" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Contact Us</Link></li>
               <li><Link to="/faq" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">FAQ</Link></li>
