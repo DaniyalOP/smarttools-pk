@@ -6,14 +6,24 @@ import { canvasToBlob, loadImageFromFile } from '../../../utils/imageUtils';
 import { FileDropzone } from '../../ui/FileDropzone';
 import { StatusBanner } from '../../ui/StatusBanner';
 
+const btnBase =
+  'inline-flex items-center justify-center gap-1.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-3 sm:px-3.5 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap';
 const btnPrimary =
-  'btn-3d-primary inline-flex items-center justify-center gap-1.5 rounded-xl disabled:opacity-45 disabled:cursor-not-allowed px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-white cursor-pointer whitespace-nowrap';
+  `btn-3d-primary border border-emerald-300 text-white ${btnBase}`;
+const btnAmber =
+  `btn-3d-amber ${btnBase}`;
+const btnSky =
+  `btn-3d-sky ${btnBase}`;
+const btnRose =
+  `btn-3d-rose ${btnBase}`;
+const btnViolet =
+  `btn-3d-violet ${btnBase}`;
 const btnSecondary =
-  'btn-3d-secondary inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#111926] hover:bg-slate-100 dark:hover:bg-[#182436] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap';
+  `btn-3d-secondary border ${btnBase}`;
 const btnActive =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap';
+  `btn-3d-violet ring-2 ring-violet-300/80 ${btnBase}`;
 const inputCls =
-  'h-8 rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#0A101D] px-2.5 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none';
+  'h-9 rounded-xl border border-slate-300 dark:border-[#3e557e] bg-white dark:bg-[#111b2e] px-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-emerald-400 focus:outline-none';
 
 function colorDistance(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
   const dr = r1 - r2;
@@ -535,9 +545,9 @@ export function ImageBackgroundRemoverTool() {
           if (dropped && dropped.type.startsWith('image/')) void loadSelectedFile([dropped]);
         }}
       >
-        {/* Top compact toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5">
+        {/* Top compact highlighted 3D toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setToolMode('auto')}
@@ -549,27 +559,29 @@ export function ImageBackgroundRemoverTool() {
             <button
               type="button"
               onClick={() => setToolMode('manual')}
-              className={toolMode === 'manual' ? btnPrimary : btnSecondary}
+              className={toolMode === 'manual' ? btnViolet : btnSecondary}
             >
               <Paintbrush className="w-3.5 h-3.5" />
               Brush
             </button>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary} title="Undo last step">
-              <Undo2 className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{historyCount}</span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnAmber} title="Undo last step">
+              <Undo2 className="w-3.5 h-3.5 stroke-[2.6]" />
+              Undo
+              <span className="tabular-nums opacity-80">({historyCount})</span>
             </button>
-            <button type="button" onClick={handleReset} className={btnSecondary} title="Reset image">
-              <RotateCcw className="w-3.5 h-3.5" />
+            <button type="button" onClick={handleReset} className={btnRose} title="Reset image">
+              <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
+              Reset
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={btnSecondary}
+              className={btnSky}
               title="Change photo"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 stroke-[2.5]" />
               <span className="hidden sm:inline">Change</span>
             </button>
           </div>
@@ -718,27 +730,27 @@ export function ImageBackgroundRemoverTool() {
 
         {/* Primary action + BG color row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={handleAutoRemove} disabled={busy} className={btnPrimary}>
               <Sparkles className="w-3.5 h-3.5" />
               {busy ? 'Working…' : 'Remove BG'}
             </button>
-            <button type="button" onClick={handleDownload} disabled={busy} className={btnSecondary}>
-              <Download className="w-3.5 h-3.5" /> PNG {outputSize ? `(${formatBytes(outputSize)})` : ''}
+            <button type="button" onClick={handleDownload} disabled={busy} className={btnSky}>
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" /> Download PNG {outputSize ? `(${formatBytes(outputSize)})` : ''}
             </button>
           </div>
 
-          <div className="flex items-center gap-1 text-[11px]">
+          <div className="flex items-center gap-1.5 text-[11px]">
             {(['transparent', 'white', 'black', 'custom'] as const).map((opt) => (
               <button
                 key={opt}
                 type="button"
                 onClick={() => setBgPreview(opt)}
                 title={`${opt} background`}
-                className={`rounded-lg border px-2 py-1 capitalize cursor-pointer font-semibold transition-colors ${
+                className={`rounded-lg border px-2.5 py-1.5 capitalize cursor-pointer font-bold transition-all ${
                   bgPreview === opt
-                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
-                    : 'border-slate-300 dark:border-[#2a3b57] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152038]'
+                    ? 'border-emerald-300 bg-emerald-500 text-white shadow-[0_2.5px_0_#047857]'
+                    : 'border-slate-300 dark:border-[#3e557e] bg-slate-100 dark:bg-[#1a263e] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#243453]'
                 }`}
               >
                 {opt === 'transparent' ? 'None' : opt === 'custom' ? 'Color' : opt}
@@ -765,155 +777,644 @@ export function ImageBackgroundRemoverTool() {
 }
 
 type InpaintDirection = 'auto' | 'horizontal' | 'vertical';
+type InpaintMode = 'smart' | 'smooth';
+
+function dilateMask(rawMask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  if (radius <= 0) return new Uint8Array(rawMask);
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h - 1, y + radius);
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (!rawMask[p]) continue;
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w - 1, x + radius);
+      for (let ny = y0; ny <= y1; ny++) {
+        const dy = ny - y;
+        const row = ny * w;
+        for (let nx = x0; nx <= x1; nx++) {
+          const dx = nx - x;
+          if (dx * dx + dy * dy <= radius * radius) out[row + nx] = 1;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Computes a fast distance-from-boundary map inside the mask (1 on outer rim, larger deeper inside).
+ */
+function computeHoleDistance(mask: Uint8Array, w: number, h: number, x0: number, y0: number, x1: number, y1: number): Uint16Array {
+  const dist = new Uint16Array(w * h);
+  const INF = 60000;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const p = y * w + x;
+      dist[p] = mask[p] ? INF : 0;
+    }
+  }
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const p = y * w + x;
+      if (dist[p] === 0) continue;
+      let d = dist[p];
+      if (x > x0) d = Math.min(d, dist[p - 1] + 1);
+      if (y > y0) d = Math.min(d, dist[p - w] + 1);
+      dist[p] = d;
+    }
+  }
+  for (let y = y1; y >= y0; y--) {
+    for (let x = x1; x >= x0; x--) {
+      const p = y * w + x;
+      if (dist[p] === 0) continue;
+      let d = dist[p];
+      if (x < x1) d = Math.min(d, dist[p + 1] + 1);
+      if (y < y1) d = Math.min(d, dist[p + w] + 1);
+      dist[p] = d;
+    }
+  }
+  return dist;
+}
+
+/**
+ * Harmonic / Laplace membrane interpolation inside the masked ROI.
+ * Eliminates crooked seams and boxy smears on gradients, skies, walls, and soft surfaces.
+ */
+function harmonicSmoothFill(
+  data: Uint8ClampedArray,
+  mask: Uint8Array,
+  w: number,
+  h: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  direction: InpaintDirection
+): void {
+  const rw = x1 - x0 + 1;
+  const rh = y1 - y0 + 1;
+  const size = rw * rh;
+
+  const rBuf = new Float32Array(size);
+  const gBuf = new Float32Array(size);
+  const bBuf = new Float32Array(size);
+  const mBuf = new Uint8Array(size);
+  const known = new Uint8Array(size);
+
+  // Copy ROI into float buffers
+  for (let ry = 0; ry < rh; ry++) {
+    const gy = y0 + ry;
+    for (let rx = 0; rx < rw; rx++) {
+      const gx = x0 + rx;
+      const gp = gy * w + gx;
+      const lp = ry * rw + rx;
+      if (mask[gp]) {
+        mBuf[lp] = 1;
+      } else {
+        known[lp] = 1;
+        const idx = gp * 4;
+        rBuf[lp] = data[idx];
+        gBuf[lp] = data[idx + 1];
+        bBuf[lp] = data[idx + 2];
+      }
+    }
+  }
+
+  // Seed unknown pixels via directional onion-peel using wide radial weights
+  const seedOffsets: Array<[number, number, number]> =
+    direction === 'horizontal'
+      ? [[-1, 0, 3], [1, 0, 3], [-2, 0, 2], [2, 0, 2], [-3, 0, 1.2], [3, 0, 1.2], [0, -1, 0.25], [0, 1, 0.25]]
+      : direction === 'vertical'
+      ? [[0, -1, 3], [0, 1, 3], [0, -2, 2], [0, 2, 2], [0, -3, 1.2], [0, 3, 1.2], [-1, 0, 0.25], [1, 0, 0.25]]
+      : [[-1, 0, 1.2], [1, 0, 1.2], [0, -1, 1.2], [0, 1, 1.2], [-1, -1, 0.8], [1, -1, 0.8], [-1, 1, 0.8], [1, 1, 0.8], [-2, 0, 0.5], [2, 0, 0.5], [0, -2, 0.5], [0, 2, 0.5]];
+
+  let remaining = 0;
+  for (let i = 0; i < size; i++) if (mBuf[i]) remaining++;
+  let guard = Math.max(rw, rh) + 16;
+  while (remaining > 0 && guard-- > 0) {
+    const front: number[] = [];
+    for (let ry = 0; ry < rh; ry++) {
+      for (let rx = 0; rx < rw; rx++) {
+        const lp = ry * rw + rx;
+        if (known[lp]) continue;
+        let touched = false;
+        if (rx > 0 && known[lp - 1]) touched = true;
+        else if (rx < rw - 1 && known[lp + 1]) touched = true;
+        else if (ry > 0 && known[lp - rw]) touched = true;
+        else if (ry < rh - 1 && known[lp + rw]) touched = true;
+        if (touched) front.push(lp);
+      }
+    }
+    if (front.length === 0) break;
+    for (const lp of front) {
+      const rx = lp % rw;
+      const ry = (lp - rx) / rw;
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let sw = 0;
+      for (const [dx, dy, wt] of seedOffsets) {
+        const nx = rx + dx;
+        const ny = ry + dy;
+        if (nx >= 0 && nx < rw && ny >= 0 && ny < rh) {
+          const np = ny * rw + nx;
+          if (known[np]) {
+            sr += rBuf[np] * wt;
+            sg += gBuf[np] * wt;
+            sb += bBuf[np] * wt;
+            sw += wt;
+          }
+        }
+      }
+      if (sw > 0) {
+        rBuf[lp] = sr / sw;
+        gBuf[lp] = sg / sw;
+        bBuf[lp] = sb / sw;
+      }
+    }
+    for (const lp of front) {
+      known[lp] = 1;
+      remaining--;
+    }
+  }
+
+  // Anisotropic Laplace relaxation (Gauss-Seidel SOR) for silky-smooth seamless shading
+  const wx = direction === 'horizontal' ? 2.4 : direction === 'vertical' ? 0.45 : 1.0;
+  const wy = direction === 'vertical' ? 2.4 : direction === 'horizontal' ? 0.45 : 1.0;
+  const iters = Math.min(90, Math.max(36, Math.round(Math.max(rw, rh) * 0.7)));
+  const omega = 1.55;
+
+  for (let it = 0; it < iters; it++) {
+    for (let ry = 1; ry < rh - 1; ry++) {
+      const row = ry * rw;
+      for (let rx = 1; rx < rw - 1; rx++) {
+        const lp = row + rx;
+        if (!mBuf[lp]) continue;
+        const wSum = 2 * (wx + wy);
+        const nr = ((rBuf[lp - 1] + rBuf[lp + 1]) * wx + (rBuf[lp - rw] + rBuf[lp + rw]) * wy) / wSum;
+        const ng = ((gBuf[lp - 1] + gBuf[lp + 1]) * wx + (gBuf[lp - rw] + gBuf[lp + rw]) * wy) / wSum;
+        const nb = ((bBuf[lp - 1] + bBuf[lp + 1]) * wx + (bBuf[lp - rw] + bBuf[lp + rw]) * wy) / wSum;
+        rBuf[lp] += (nr - rBuf[lp]) * omega;
+        gBuf[lp] += (ng - gBuf[lp]) * omega;
+        bBuf[lp] += (nb - bBuf[lp]) * omega;
+      }
+    }
+  }
+
+  for (let ry = 0; ry < rh; ry++) {
+    const gy = y0 + ry;
+    for (let rx = 0; rx < rw; rx++) {
+      const lp = ry * rw + rx;
+      if (!mBuf[lp]) continue;
+      const idx = (gy * w + (x0 + rx)) * 4;
+      data[idx] = Math.max(0, Math.min(255, Math.round(rBuf[lp])));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(gBuf[lp])));
+      data[idx + 2] = Math.max(0, Math.min(255, Math.round(bBuf[lp])));
+      data[idx + 3] = 255;
+    }
+  }
+}
+
+/**
+ * Criminisi-inspired Exemplar Patch Synthesis.
+ * Copies crisp matching texture & straight structural lines (window frames, bricks, wood, grass)
+ * from surrounding unmasked pixels, then blends the seam smoothly into the background.
+ */
+function smartPatchInpaint(
+  data: Uint8ClampedArray,
+  origMask: Uint8Array,
+  w: number,
+  h: number,
+  direction: InpaintDirection,
+  grainStrength: number
+): number {
+  const mask = dilateMask(origMask, w, h, 2);
+
+  // Bounding box of dilated mask
+  let x0 = w;
+  let y0 = h;
+  let x1 = 0;
+  let y1 = 0;
+  let totalMasked = 0;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      if (mask[row + x]) {
+        totalMasked++;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (totalMasked === 0) return 0;
+
+  const holeW = x1 - x0 + 1;
+  const holeH = y1 - y0 + 1;
+  const holeMax = Math.max(holeW, holeH);
+
+  // Patch radius scales naturally with object size so straight edges stay intact
+  const patchR = holeMax > 140 ? 7 : holeMax > 70 ? 6 : holeMax > 28 ? 5 : 4;
+  const pad = Math.max(32, Math.min(110, Math.round(holeMax * 0.85)));
+
+  const rx0 = Math.max(0, x0 - pad);
+  const ry0 = Math.max(0, y0 - pad);
+  const rx1 = Math.min(w - 1, x1 + pad);
+  const ry1 = Math.min(h - 1, y1 + pad);
+
+  // Build valid source candidate centers (fully outside the dilated mask)
+  const candX: number[] = [];
+  const candY: number[] = [];
+  const searchStride = holeMax > 160 ? 5 : holeMax > 85 ? 4 : holeMax > 40 ? 3 : 2;
+  const checkMargin = patchR;
+
+  const isPatchAllKnown = (cx: number, cy: number): boolean => {
+    if (cx - checkMargin < 0 || cx + checkMargin >= w || cy - checkMargin < 0 || cy + checkMargin >= h) return false;
+    // Fast check corners + center + cross
+    const offsets = [
+      [0, 0],
+      [-checkMargin, -checkMargin],
+      [checkMargin, -checkMargin],
+      [-checkMargin, checkMargin],
+      [checkMargin, checkMargin],
+      [0, -checkMargin],
+      [0, checkMargin],
+      [-checkMargin, 0],
+      [checkMargin, 0],
+    ];
+    for (const [dx, dy] of offsets) {
+      if (mask[(cy + dy) * w + (cx + dx)]) return false;
+    }
+    return true;
+  };
+
+  for (let cy = ry0 + patchR; cy <= ry1 - patchR; cy += searchStride) {
+    for (let cx = rx0 + patchR; cx <= rx1 - patchR; cx += searchStride) {
+      if (direction === 'horizontal' && (cy < y0 - patchR * 2 || cy > y1 + patchR * 2)) continue;
+      if (direction === 'vertical' && (cx < x0 - patchR * 2 || cx > x1 + patchR * 2)) continue;
+      if (isPatchAllKnown(cx, cy)) {
+        candX.push(cx);
+        candY.push(cy);
+      }
+    }
+  }
+
+  // Fallback if directional constraint left too few candidates
+  if (candX.length < 25) {
+    candX.length = 0;
+    candY.length = 0;
+    for (let cy = ry0 + patchR; cy <= ry1 - patchR; cy += Math.max(2, searchStride)) {
+      for (let cx = rx0 + patchR; cx <= rx1 - patchR; cx += Math.max(2, searchStride)) {
+        if (isPatchAllKnown(cx, cy)) {
+          candX.push(cx);
+          candY.push(cy);
+        }
+      }
+    }
+  }
+
+  // Keep search snappy on mobile by capping evenly spaced candidates (~450)
+  if (candX.length > 450) {
+    const keepStep = Math.ceil(candX.length / 450);
+    const fx: number[] = [];
+    const fy: number[] = [];
+    for (let i = 0; i < candX.length; i += keepStep) {
+      fx.push(candX[i]);
+      fy.push(candY[i]);
+    }
+    candX.length = 0;
+    candY.length = 0;
+    for (let i = 0; i < fx.length; i++) {
+      candX.push(fx[i]);
+      candY.push(fy[i]);
+    }
+  }
+
+  // If still virtually no valid source patch (e.g., whole image masked), fall back to harmonic fill
+  if (candX.length < 6) {
+    harmonicSmoothFill(data, mask, w, h, Math.max(0, x0 - 4), Math.max(0, y0 - 4), Math.min(w - 1, x1 + 4), Math.min(h - 1, y1 + 4), direction);
+    return totalMasked;
+  }
+
+  // Keep working copy of original unmasked area so synthesis reads crisp real pixels
+  const filled = new Uint8Array(w * h);
+  const confidence = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i]) {
+      filled[i] = 1;
+      confidence[i] = 1;
+    }
+  }
+
+  // Local smooth fill gives a warm backup baseline for boundary-matching stability
+  const smoothCopy = new Uint8ClampedArray(data);
+  harmonicSmoothFill(
+    smoothCopy,
+    mask,
+    w,
+    h,
+    Math.max(0, x0 - 6),
+    Math.max(0, y0 - 6),
+    Math.min(w - 1, x1 + 6),
+    Math.min(h - 1, y1 + 6),
+    direction
+  );
+
+  // Sample offsets inside each patch (stride 2 on large patches for fast crisp matching)
+  const matchStep = patchR >= 6 ? 2 : 1;
+  const matchOffsets: Array<[number, number]> = [];
+  for (let dy = -patchR; dy <= patchR; dy += matchStep) {
+    for (let dx = -patchR; dx <= patchR; dx += matchStep) {
+      matchOffsets.push([dx, dy]);
+    }
+  }
+
+  // Priority-driven Criminisi patch filling
+  let remaining = totalMasked;
+  const maxSteps = Math.max(200, Math.ceil((totalMasked / Math.max(12, patchR * patchR)) * 3.5));
+
+  for (let step = 0; step < maxSteps && remaining > 0; step++) {
+    let bestPx = -1;
+    let bestPy = -1;
+    let bestPriority = -1;
+
+    // Scan hole bbox for boundary pixels (missing pixel touching a filled pixel)
+    for (let y = y0; y <= y1; y++) {
+      const row = y * w;
+      for (let x = x0; x <= x1; x++) {
+        const p = row + x;
+        if (filled[p]) continue;
+        const nL = x > 0 ? filled[p - 1] : 0;
+        const nR = x < w - 1 ? filled[p + 1] : 0;
+        const nU = y > 0 ? filled[p - w] : 0;
+        const nD = y < h - 1 ? filled[p + w] : 0;
+        if (!(nL || nR || nU || nD)) continue;
+
+        // Confidence term C(p)
+        let cSum = 0;
+        let cCnt = 0;
+        let knownGrad = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= w) continue;
+            cSum += confidence[ny * w + nx];
+            cCnt++;
+          }
+        }
+        const conf = cSum / Math.max(1, cCnt);
+
+        // Edge / Isophote strength so straight window frames & edges extend cleanly across first
+        const gx = (nR && nL)
+          ? Math.abs(data[(p + 1) * 4] - data[(p - 1) * 4]) +
+            Math.abs(data[(p + 1) * 4 + 1] - data[(p - 1) * 4 + 1]) +
+            Math.abs(data[(p + 1) * 4 + 2] - data[(p - 1) * 4 + 2])
+          : 0;
+        const gy = (nD && nU)
+          ? Math.abs(data[(p + w) * 4] - data[(p - w) * 4]) +
+            Math.abs(data[(p + w) * 4 + 1] - data[(p - w) * 4 + 1]) +
+            Math.abs(data[(p + w) * 4 + 2] - data[(p - w) * 4 + 2])
+          : 0;
+        knownGrad = Math.min(255, (gx + gy) / 3);
+
+        // Prefer straight horizontal/vertical continuation when user chose a direction
+        let dirBoost = 1;
+        if (direction === 'horizontal' && (nL || nR) && !(nU && nD)) dirBoost = 1.6;
+        if (direction === 'vertical' && (nU || nD) && !(nL && nR)) dirBoost = 1.6;
+
+        const priority = (conf + 0.08) * (1 + (knownGrad / 90) * 2.2) * dirBoost;
+        if (priority > bestPriority) {
+          bestPriority = priority;
+          bestPx = x;
+          bestPy = y;
+        }
+      }
+    }
+
+    if (bestPx < 0 || bestPy < 0) break;
+
+    // Collect known comparison pixels inside target patch
+    const knownSamples: Array<[number, number, number, number, number]> = [];
+    for (const [dx, dy] of matchOffsets) {
+      const tx = bestPx + dx;
+      const ty = bestPy + dy;
+      if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
+      const tp = ty * w + tx;
+      if (filled[tp]) {
+        const idx = tp * 4;
+        knownSamples.push([dx, dy, data[idx], data[idx + 1], data[idx + 2]]);
+      }
+    }
+
+    // Find best matching source patch using SSD + subtle spatial distance penalty
+    let bestCx = candX[0];
+    let bestCy = candY[0];
+    let bestScore = Infinity;
+
+    const sampleCount = knownSamples.length;
+    for (let i = 0; i < candX.length; i++) {
+      const cx = candX[i];
+      const cy = candY[i];
+      let err = 0;
+      for (let k = 0; k < sampleCount; k++) {
+        const [dx, dy, tr, tg, tb] = knownSamples[k];
+        const sidx = ((cy + dy) * w + (cx + dx)) * 4;
+        const dr = data[sidx] - tr;
+        const dg = data[sidx + 1] - tg;
+        const db = data[sidx + 2] - tb;
+        err += dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
+      }
+      const distPenalty = ((cx - bestPx) * (cx - bestPx) + (cy - bestPy) * (cy - bestPy)) * 0.012;
+      const score = err / Math.max(1, sampleCount) + distPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        bestCx = cx;
+        bestCy = cy;
+      }
+    }
+
+    // Fine 1-pixel local refinement around the winning candidate for razor-sharp straight lines
+    const baseCx = bestCx;
+    const baseCy = bestCy;
+    for (let ry = -2; ry <= 2; ry++) {
+      for (let rx = -2; rx <= 2; rx++) {
+        const cx = baseCx + rx;
+        const cy = baseCy + ry;
+        if (!isPatchAllKnown(cx, cy)) continue;
+        let err = 0;
+        for (let k = 0; k < sampleCount; k++) {
+          const [dx, dy, tr, tg, tb] = knownSamples[k];
+          const sidx = ((cy + dy) * w + (cx + dx)) * 4;
+          const dr = data[sidx] - tr;
+          const dg = data[sidx + 1] - tg;
+          const db = data[sidx + 2] - tb;
+          err += dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
+        }
+        const score = err / Math.max(1, sampleCount);
+        if (score < bestScore) {
+          bestScore = score;
+          bestCx = cx;
+          bestCy = cy;
+        }
+      }
+    }
+
+    // Paste crisp pixels from best matching patch into unknown slots of target patch
+    let avgConf = 0;
+    let avgCnt = 0;
+    for (let dy = -patchR; dy <= patchR; dy++) {
+      const ty = bestPy + dy;
+      if (ty < 0 || ty >= h) continue;
+      for (let dx = -patchR; dx <= patchR; dx++) {
+        const tx = bestPx + dx;
+        if (tx < 0 || tx >= w) continue;
+        const tp = ty * w + tx;
+        if (filled[tp]) {
+          avgConf += confidence[tp];
+          avgCnt++;
+        }
+      }
+    }
+    const nextConf = avgCnt > 0 ? Math.max(0.2, avgConf / avgCnt) : 0.4;
+
+    let filledThisStep = 0;
+    for (let dy = -patchR; dy <= patchR; dy++) {
+      const ty = bestPy + dy;
+      const sy = bestCy + dy;
+      if (ty < 0 || ty >= h || sy < 0 || sy >= h) continue;
+      for (let dx = -patchR; dx <= patchR; dx++) {
+        const tx = bestPx + dx;
+        const sx = bestCx + dx;
+        if (tx < 0 || tx >= w || sx < 0 || sx >= w) continue;
+        const tp = ty * w + tx;
+        if (filled[tp]) continue;
+        const tidx = tp * 4;
+        const sidx = (sy * w + sx) * 4;
+        data[tidx] = data[sidx];
+        data[tidx + 1] = data[sidx + 1];
+        data[tidx + 2] = data[sidx + 2];
+        data[tidx + 3] = 255;
+        filled[tp] = 1;
+        confidence[tp] = nextConf;
+        filledThisStep++;
+        remaining--;
+      }
+    }
+    if (filledThisStep === 0) break;
+  }
+
+  // Fill any leftover isolated pixels with the harmonic baseline
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const p = y * w + x;
+      if (!filled[p]) {
+        const idx = p * 4;
+        data[idx] = smoothCopy[idx];
+        data[idx + 1] = smoothCopy[idx + 1];
+        data[idx + 2] = smoothCopy[idx + 2];
+        data[idx + 3] = 255;
+      }
+    }
+  }
+
+  // Seamless boundary color feathering so edges melt naturally into the background (no boxy jump!)
+  const distMap = computeHoleDistance(mask, w, h, Math.max(0, x0 - 2), Math.max(0, y0 - 2), Math.min(w - 1, x1 + 2), Math.min(h - 1, y1 + 2));
+  const blendCopy = new Uint8ClampedArray(data);
+  const featherWidth = 4;
+  for (let y = Math.max(1, y0); y <= Math.min(h - 2, y1); y++) {
+    for (let x = Math.max(1, x0); x <= Math.min(w - 2, x1); x++) {
+      const p = y * w + x;
+      const d = distMap[p];
+      if (d === 0 || d > featherWidth) continue;
+      // Blend slightly toward the smooth harmonic rim color right along the outer 1-4px seam
+      const t = 1 - d / (featherWidth + 1);
+      const smoothMix = t * t * 0.45;
+      const idx = p * 4;
+      const br =
+        (blendCopy[idx - 4] + blendCopy[idx + 4] + blendCopy[idx - w * 4] + blendCopy[idx + w * 4]) * 0.25;
+      const bg =
+        (blendCopy[idx - 3] + blendCopy[idx + 5] + blendCopy[idx - w * 4 + 1] + blendCopy[idx + w * 4 + 1]) * 0.25;
+      const bb =
+        (blendCopy[idx - 2] + blendCopy[idx + 6] + blendCopy[idx - w * 4 + 2] + blendCopy[idx + w * 4 + 2]) * 0.25;
+      const targetR = br * 0.55 + smoothCopy[idx] * 0.45;
+      const targetG = bg * 0.55 + smoothCopy[idx + 1] * 0.45;
+      const targetB = bb * 0.55 + smoothCopy[idx + 2] * 0.45;
+      data[idx] = Math.round(blendCopy[idx] * (1 - smoothMix) + targetR * smoothMix);
+      data[idx + 1] = Math.round(blendCopy[idx + 1] * (1 - smoothMix) + targetG * smoothMix);
+      data[idx + 2] = Math.round(blendCopy[idx + 2] * (1 - smoothMix) + targetB * smoothMix);
+    }
+  }
+
+  // Subtle deterministic texture grain so photographic backgrounds never look plasticky
+  if (grainStrength > 0) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * w + x;
+        if (!mask[i]) continue;
+        const hash = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+        const noise = ((hash - Math.floor(hash)) * 2 - 1) * grainStrength;
+        const idx = i * 4;
+        data[idx] = Math.max(0, Math.min(255, Math.round(data[idx] + noise)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(data[idx + 1] + noise)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(data[idx + 2] + noise)));
+      }
+    }
+  }
+
+  return totalMasked;
+}
 
 function inpaintMaskedRegion(
   imgData: ImageData,
   mask: Uint8Array,
   direction: InpaintDirection,
-  grainStrength: number
+  grainStrength: number,
+  mode: InpaintMode = 'smart'
 ): number {
   const { data, width: w, height: h } = imgData;
-  const known = new Uint8Array(w * h);
-  let remaining = 0;
-  for (let i = 0; i < w * h; i++) {
-    if (mask[i]) {
-      remaining++;
-    } else {
-      known[i] = 1;
-    }
-  }
-  if (remaining === 0) return 0;
-
-  const totalMasked = remaining;
-  const neighborOffsets: Array<[number, number, number]> =
-    direction === 'horizontal'
-      ? [
-          [-1, 0, 2.5],
-          [1, 0, 2.5],
-          [-2, 0, 1.5],
-          [2, 0, 1.5],
-          [0, -1, 0.35],
-          [0, 1, 0.35],
-        ]
-      : direction === 'vertical'
-      ? [
-          [0, -1, 2.5],
-          [0, 1, 2.5],
-          [0, -2, 1.5],
-          [0, 2, 1.5],
-          [-1, 0, 0.35],
-          [1, 0, 0.35],
-        ]
-      : [
-          [-1, 0, 1.0],
-          [1, 0, 1.0],
-          [0, -1, 1.0],
-          [0, 1, 1.0],
-          [-1, -1, 0.7],
-          [1, -1, 0.7],
-          [-1, 1, 0.7],
-          [1, 1, 0.7],
-        ];
-
-  const maxIterations = Math.max(w, h) + 20;
-  for (let iter = 0; iter < maxIterations && remaining > 0; iter++) {
-    const frontier: number[] = [];
+  if (mode === 'smooth') {
+    const dilated = dilateMask(mask, w, h, 2);
+    let x0 = w;
+    let y0 = h;
+    let x1 = 0;
+    let y1 = 0;
+    let count = 0;
     for (let y = 0; y < h; y++) {
-      const row = y * w;
       for (let x = 0; x < w; x++) {
-        const p = row + x;
-        if (known[p]) continue;
-        let hasKnown = false;
-        for (const [dx, dy] of neighborOffsets) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx >= 0 && nx < w && ny >= 0 && ny < h && known[ny * w + nx]) {
-            hasKnown = true;
-            break;
-          }
-        }
-        if (hasKnown) frontier.push(p);
-      }
-    }
-    if (frontier.length === 0) break;
-
-    for (const p of frontier) {
-      const x = p % w;
-      const y = (p - x) / w;
-      let sumR = 0;
-      let sumG = 0;
-      let sumB = 0;
-      let sumW = 0;
-      for (const [dx, dy, weight] of neighborOffsets) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-          const np = ny * w + nx;
-          if (known[np]) {
-            const ni = np * 4;
-            sumR += data[ni] * weight;
-            sumG += data[ni + 1] * weight;
-            sumB += data[ni + 2] * weight;
-            sumW += weight;
-          }
+        if (dilated[y * w + x]) {
+          count++;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
         }
       }
-      if (sumW > 0) {
-        const idx = p * 4;
-        data[idx] = Math.round(sumR / sumW);
-        data[idx + 1] = Math.round(sumG / sumW);
-        data[idx + 2] = Math.round(sumB / sumW);
-        data[idx + 3] = 255;
-      }
     }
-    for (const p of frontier) {
-      known[p] = 1;
-      remaining--;
-    }
-  }
-
-  // Smooth internal masked pixels using 2 passes of local neighbor averaging to reduce seams
-  for (let pass = 0; pass < 3; pass++) {
-    const copy = new Uint8ClampedArray(data);
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const p = y * w + x;
-        if (!mask[p]) continue;
-        let sr = 0;
-        let sg = 0;
-        let sb = 0;
-        let cnt = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const ni = ((y + dy) * w + (x + dx)) * 4;
-            sr += copy[ni];
-            sg += copy[ni + 1];
-            sb += copy[ni + 2];
-            cnt++;
-          }
+    if (count === 0) return 0;
+    harmonicSmoothFill(data, dilated, w, h, Math.max(0, x0 - 6), Math.max(0, y0 - 6), Math.min(w - 1, x1 + 6), Math.min(h - 1, y1 + 6), direction);
+    if (grainStrength > 0) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = y * w + x;
+          if (!dilated[i]) continue;
+          const hash = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+          const noise = ((hash - Math.floor(hash)) * 2 - 1) * grainStrength;
+          const idx = i * 4;
+          data[idx] = Math.max(0, Math.min(255, Math.round(data[idx] + noise)));
+          data[idx + 1] = Math.max(0, Math.min(255, Math.round(data[idx + 1] + noise)));
+          data[idx + 2] = Math.max(0, Math.min(255, Math.round(data[idx + 2] + noise)));
         }
-        const idx = p * 4;
-        data[idx] = Math.round(sr / cnt);
-        data[idx + 1] = Math.round(sg / cnt);
-        data[idx + 2] = Math.round(sb / cnt);
       }
     }
+    return count;
   }
 
-  // Subtle deterministic grain so filled area blends naturally on photographic backgrounds
-  if (grainStrength > 0) {
-    for (let i = 0; i < w * h; i++) {
-      if (!mask[i]) continue;
-      const hash = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
-      const noise = ((hash - Math.floor(hash)) * 2 - 1) * grainStrength;
-      const idx = i * 4;
-      data[idx] = Math.max(0, Math.min(255, Math.round(data[idx] + noise)));
-      data[idx + 1] = Math.max(0, Math.min(255, Math.round(data[idx + 1] + noise)));
-      data[idx + 2] = Math.max(0, Math.min(255, Math.round(data[idx + 2] + noise)));
-    }
-  }
-
-  return totalMasked;
+  return smartPatchInpaint(data, mask, w, h, direction, grainStrength);
 }
 
 export function ImageObjectRemoverTool() {
@@ -922,8 +1423,9 @@ export function ImageObjectRemoverTool() {
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [brushSize, setBrushSize] = useState(32);
   const [drawMode, setDrawMode] = useState<'brush' | 'eraser'>('brush');
+  const [fillMode, setFillMode] = useState<InpaintMode>('smart');
   const [direction, setDirection] = useState<InpaintDirection>('auto');
-  const [grain, setGrain] = useState(2);
+  const [grain, setGrain] = useState(1);
   const [busy, setBusy] = useState(false);
   const [hasMask, setHasMask] = useState(false);
   const [maskHistoryCount, setMaskHistoryCount] = useState(0);
@@ -1114,12 +1616,12 @@ export function ImageObjectRemoverTool() {
         if (historyRef.current.length > 15) historyRef.current.shift();
         setHistoryCount(historyRef.current.length);
 
-        setTaskProgress('Blending surrounding pixels…', 75);
-        const filled = inpaintMaskedRegion(current, mask, direction, grain);
+        setTaskProgress(fillMode === 'smart' ? 'Matching surrounding texture & lines…' : 'Blending smooth background…', 65);
+        const filled = inpaintMaskedRegion(current, mask, direction, grain, fillMode);
         ictx.putImageData(current, 0, 0);
         clearMask();
         completeTaskProgress('Object removed!');
-        setStatusMsg(`Removed ${filled.toLocaleString()} pixels. Click "Undo Image" if you want to revert, or brush another spot.`);
+        setStatusMsg(`Blended seamlessly (${filled.toLocaleString()} px).`);
       } catch {
         clearTaskProgress();
       } finally {
@@ -1196,9 +1698,9 @@ export function ImageObjectRemoverTool() {
           if (dropped && dropped.type.startsWith('image/')) void loadSelectedFile([dropped]);
         }}
       >
-        {/* Top compact toolbar right above canvas */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5">
+        {/* Top compact highlighted 3D toolbar right above canvas */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawMode('brush')}
@@ -1209,38 +1711,39 @@ export function ImageObjectRemoverTool() {
             <button
               type="button"
               onClick={() => setDrawMode('eraser')}
-              className={drawMode === 'eraser' ? btnActive : btnSecondary}
+              className={drawMode === 'eraser' ? btnRose : btnSecondary}
             >
               <Eraser className="w-3.5 h-3.5" /> Eraser
             </button>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleUndoMaskStroke}
               disabled={maskHistoryCount === 0}
-              className={btnSecondary}
+              className={btnAmber}
               title="Undo last brush stroke"
             >
-              <Undo2 className="w-3.5 h-3.5" />
-              <span className="text-[11px]">Stroke</span>
-              <span className="tabular-nums opacity-75">({maskHistoryCount})</span>
+              <Undo2 className="w-3.5 h-3.5 stroke-[2.6]" />
+              Undo
+              <span className="tabular-nums opacity-80">({maskHistoryCount})</span>
             </button>
             <button
               type="button"
               onClick={handleReset}
-              className={btnSecondary}
+              className={btnRose}
               title="Reset image"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
+              Reset
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={btnSecondary}
+              className={btnSky}
               title="Change photo"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 stroke-[2.5]" />
               <span className="hidden sm:inline">Change</span>
             </button>
           </div>
@@ -1304,14 +1807,27 @@ export function ImageObjectRemoverTool() {
 
           <div className="relative">
             <select
+              value={fillMode}
+              onChange={(e) => setFillMode(e.target.value as InpaintMode)}
+              aria-label="Blend Mode"
+              className={`${inputCls} appearance-none pr-8 font-bold cursor-pointer`}
+            >
+              <option value="smart">Smart Patch</option>
+              <option value="smooth">Smooth Sky</option>
+            </select>
+            <ChevronDown className="pointer-events-none w-4 h-4 stroke-[2.5] text-emerald-500 absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          </div>
+
+          <div className="relative">
+            <select
               value={direction}
               onChange={(e) => setDirection(e.target.value as InpaintDirection)}
               aria-label="Fill Direction"
               className={`${inputCls} appearance-none pr-8 font-medium cursor-pointer`}
             >
-              <option value="auto">Fill: Auto</option>
-              <option value="horizontal">Fill: Left/Right</option>
-              <option value="vertical">Fill: Top/Bottom</option>
+              <option value="auto">Dir: Auto</option>
+              <option value="horizontal">Dir: Left/Right</option>
+              <option value="vertical">Dir: Top/Bottom</option>
             </select>
             <ChevronDown className="pointer-events-none w-4 h-4 stroke-[2.5] text-emerald-500 absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
           </div>
@@ -1332,25 +1848,25 @@ export function ImageObjectRemoverTool() {
         </div>
 
         {/* Primary action buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={handleRemoveObject} disabled={busy || !hasMask} className={btnPrimary}>
               <Sparkles className="w-3.5 h-3.5" />
               {busy ? 'Removing…' : 'Remove Object'}
             </button>
-            <button type="button" onClick={clearMask} disabled={!hasMask} className={btnSecondary}>
-              Clear
+            <button type="button" onClick={clearMask} disabled={!hasMask} className={btnRose}>
+              Clear Mask
             </button>
-            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary} title="Undo last object removal">
-              <Undo2 className="w-3.5 h-3.5" /> Img ({historyCount})
+            <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnAmber} title="Undo last object removal">
+              <Undo2 className="w-3.5 h-3.5 stroke-[2.6]" /> Undo Img ({historyCount})
             </button>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => void handleDownload('image/png')} disabled={busy} className={btnSecondary}>
-              <Download className="w-3.5 h-3.5" /> PNG
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void handleDownload('image/png')} disabled={busy} className={btnSky}>
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" /> PNG
             </button>
-            <button type="button" onClick={() => void handleDownload('image/jpeg')} disabled={busy} className={btnSecondary}>
-              <Download className="w-3.5 h-3.5" /> JPG
+            <button type="button" onClick={() => void handleDownload('image/jpeg')} disabled={busy} className={btnViolet}>
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" /> JPG
             </button>
           </div>
         </div>

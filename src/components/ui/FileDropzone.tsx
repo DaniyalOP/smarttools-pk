@@ -116,7 +116,7 @@ export function FileDropzone({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#111926] hover:bg-slate-100 dark:hover:bg-[#182436] px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+              className="btn-3d-sky rounded-lg px-3 py-1 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
             >
               Change
             </button>

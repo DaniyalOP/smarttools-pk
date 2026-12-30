@@ -104,14 +104,6 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
         <ToolTutorialSection tool={tool} />
       </div>
 
-      {tool.status !== 'coming-soon' && tool.limitationNote && (
-        <div className="mt-5">
-          <StatusBanner variant="info" title="Processing Note">
-            {tool.limitationNote}
-          </StatusBanner>
-        </div>
-      )}
-
       {/* About & FAQs */}
       <section className="mt-12 grid gap-10 lg:grid-cols-5 border-t border-slate-200 dark:border-[#1B263B] pt-10">
         <div className="lg:col-span-2">

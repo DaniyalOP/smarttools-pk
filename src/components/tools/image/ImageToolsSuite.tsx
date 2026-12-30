@@ -9,9 +9,9 @@ import { StatusBanner } from '../../ui/StatusBanner';
 import { ImageBackgroundRemoverTool, ImageObjectRemoverTool } from './ImageRemovalTools';
 
 const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer whitespace-nowrap';
+  'btn-3d-primary inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs sm:text-sm font-extrabold text-white cursor-pointer whitespace-nowrap';
 const btnSecondary =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] hover:bg-slate-100 dark:hover:bg-[#152038] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap';
+  'btn-3d-secondary inline-flex items-center justify-center gap-2 rounded-xl border disabled:opacity-50 disabled:cursor-not-allowed px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap';
 const inputCls =
   'h-10 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none';
 
