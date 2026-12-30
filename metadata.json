@@ -1,0 +1,6 @@
+{
+  "name": "SmartTools PK",
+  "description": "Free, fast, privacy-first online tools for images, PDFs, text, code, calculators, SEO, audio, video, and files — processed right in your browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,35 @@
+import {
+  ArrowLeftRight,
+  AudioLines,
+  Calculator,
+  Code2,
+  FileText,
+  FolderArchive,
+  Image,
+  Palette,
+  Search,
+  Type,
+  Video,
+  Wand2,
+  Wrench,
+} from 'lucide-react';
+
+const ICONS = {
+  Image,
+  FileText,
+  Type,
+  Code2,
+  Calculator,
+  ArrowLeftRight,
+  Palette,
+  Wand2,
+  Search,
+  AudioLines,
+  Video,
+  FolderArchive,
+};
+
+export function CategoryIcon({ name, className = 'w-5 h-5' }: { name: string; className?: string }) {
+  const Icon = ICONS[name as keyof typeof ICONS] || Wrench;
+  return <Icon className={className} aria-hidden="true" />;
+}

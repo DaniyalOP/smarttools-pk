@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartTools PK – All Your Online Tools in One Place</title>
+    <meta
+      name="description"
+      content="Free, fast, and privacy-first online tools for images, PDFs, text, developers, calculators, colors, SEO, audio, video, and files. Runs directly in your browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SmartTools PK" />
+    <meta property="og:title" content="SmartTools PK – All Your Online Tools in One Place" />
+    <meta
+      property="og:description"
+      content="Free, fast, and privacy-first online tools for images, PDFs, text, developers, calculators, colors, SEO, audio, video, and files. Runs directly in your browser."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SmartTools PK – All Your Online Tools in One Place" />
+    <meta
+      name="twitter:description"
+      content="Free, fast, and privacy-first online tools for images, PDFs, text, developers, calculators, colors, SEO, audio, video, and files."
+    />
+    <meta name="theme-color" content="#070B14" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('smarttools-pk-theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SmartTools PK",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "description": "Free, privacy-first online tools for images, PDFs, text, developers, calculators, colors, SEO, audio, video, and files processed locally in the browser.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-[#F8FAFC] text-[#0F172A] dark:bg-[#070B14] dark:text-[#F1F5F9] antialiased selection:bg-blue-500/25 selection:text-blue-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
