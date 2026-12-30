@@ -3,13 +3,13 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { getCategoryBySlug } from '../../data/categories';
 import type { ToolDefinition } from '../../types/tool';
-import { getCategoryVisual } from '../../utils/categoryTheme';
-import { CategoryIcon } from './CategoryIcon';
+import { getToolIcon, getToolNeonPalette } from '../../utils/toolVisuals';
 
 export function ToolCard({ tool, showCategory = true }: { tool: ToolDefinition; showCategory?: boolean }) {
   const category = getCategoryBySlug(tool.category);
-  const visual = getCategoryVisual(tool.category);
   const targetSlug = tool.canonicalSlug || tool.slug;
+  const Icon = getToolIcon(targetSlug, tool.category);
+  const visual = getToolNeonPalette(targetSlug);
 
   const neonStyle = {
     '--tile-bottom': visual.neonBottom,
@@ -24,14 +24,12 @@ export function ToolCard({ tool, showCategory = true }: { tool: ToolDefinition; 
     >
       <div>
         <div className="flex items-start justify-between gap-2 mb-3.5">
-          {category && (
-            <span
-              className={`icon-cube-3d inline-flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl text-white shrink-0 ${visual.iconBoxBg}`}
-              style={{ boxShadow: visual.iconShadow }}
-            >
-              <CategoryIcon name={category.iconName} className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-sm" />
-            </span>
-          )}
+          <span
+            className={`icon-cube-3d inline-flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl text-white shrink-0 ${visual.iconBoxBg}`}
+            style={{ boxShadow: visual.iconShadow }}
+          >
+            <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-sm" aria-hidden="true" />
+          </span>
           <ArrowUpRight
             className="w-4 h-4 text-slate-500 dark:text-white/60 group-hover:text-slate-900 dark:group-hover:text-white transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0"
             aria-hidden="true"

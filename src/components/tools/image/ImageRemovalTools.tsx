@@ -1,18 +1,19 @@
-import { Download, Eraser, Paintbrush, RotateCcw, Sparkles, Undo2, Wand2 } from 'lucide-react';
+import { ChevronDown, Download, Eraser, Paintbrush, RotateCcw, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useProgress } from '../../../context/ProgressContext';
 import { formatBytes, triggerBlobDownload } from '../../../utils/format';
 import { canvasToBlob, loadImageFromFile } from '../../../utils/imageUtils';
 import { FileDropzone } from '../../ui/FileDropzone';
 import { StatusBanner } from '../../ui/StatusBanner';
 
 const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer whitespace-nowrap';
+  'btn-3d-primary inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-bold text-white cursor-pointer whitespace-nowrap';
 const btnSecondary =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] hover:bg-slate-100 dark:hover:bg-[#152038] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap';
+  'btn-3d-secondary inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#111926] hover:bg-slate-100 dark:hover:bg-[#182436] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap';
 const btnActive =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-blue-500 bg-blue-600/10 text-blue-600 dark:text-blue-400 px-4 py-2 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap';
+  'inline-flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 px-4 py-2 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap';
 const inputCls =
-  'h-10 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none';
+  'h-10 rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none';
 
 function colorDistance(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
   const dr = r1 - r2;
@@ -201,8 +202,12 @@ function globalColorRemove(
 }
 
 export function ImageBackgroundRemoverTool() {
+  const { setTaskProgress, completeTaskProgress, clearTaskProgress } = useProgress();
   const [file, setFile] = useState<File | null>(null);
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  const [toolMode, setToolMode] = useState<'auto' | 'manual'>('auto');
+  const [manualAction, setManualAction] = useState<'erase' | 'restore'>('erase');
+  const [brushSize, setBrushSize] = useState(36);
   const [tolerance, setTolerance] = useState(32);
   const [feather, setFeather] = useState(1);
   const [decontaminate, setDecontaminate] = useState(true);
@@ -215,10 +220,14 @@ export function ImageBackgroundRemoverTool() {
   const [busy, setBusy] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [outputSize, setOutputSize] = useState<number | null>(null);
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number; scale: number } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const originalRef = useRef<ImageData | null>(null);
+  const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const historyRef = useRef<ImageData[]>([]);
+  const drawingRef = useRef(false);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
   const loadSelectedFile = async ([f]: File[]) => {
     setError(null);
@@ -244,6 +253,11 @@ export function ImageBackgroundRemoverTool() {
       ctx.drawImage(img, 0, 0, w, h);
       const data = ctx.getImageData(0, 0, w, h);
       originalRef.current = new ImageData(new Uint8ClampedArray(data.data), w, h);
+      const origCanvas = document.createElement('canvas');
+      origCanvas.width = w;
+      origCanvas.height = h;
+      origCanvas.getContext('2d')?.putImageData(originalRef.current, 0, 0);
+      originalCanvasRef.current = origCanvas;
       historyRef.current = [];
       setHistoryCount(0);
       setFile(f);
@@ -253,8 +267,8 @@ export function ImageBackgroundRemoverTool() {
       setDetectedHex(`#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`);
       setStatusMsg(
         scale < 1
-          ? `Loaded and resized to ${w} × ${h}px for smooth browser editing. Click "Auto-Remove Background" or click any background color on the image.`
-          : `Loaded ${w} × ${h}px. Click "Auto-Remove Background" or click any background area on the canvas.`
+          ? `Loaded (${w} × ${h}px). Choose "Auto Remove Full Background" OR switch to "Draw / Erase Manually" to brush away the background.`
+          : `Loaded ${w} × ${h}px. Click "Auto Remove Full Background" OR switch to "Draw / Erase Manually" to paint freely.`
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load image.');
@@ -266,7 +280,7 @@ export function ImageBackgroundRemoverTool() {
   const pushHistory = (current: ImageData) => {
     const snapshot = new ImageData(new Uint8ClampedArray(current.data), current.width, current.height);
     historyRef.current.push(snapshot);
-    if (historyRef.current.length > 10) historyRef.current.shift();
+    if (historyRef.current.length > 15) historyRef.current.shift();
     setHistoryCount(historyRef.current.length);
   };
 
@@ -276,6 +290,7 @@ export function ImageBackgroundRemoverTool() {
     if (!canvas || !orig) return;
     setBusy(true);
     setError(null);
+    setTaskProgress('Removing full background…', 25);
     requestAnimationFrame(() => {
       try {
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -299,27 +314,92 @@ export function ImageBackgroundRemoverTool() {
         }
         seeds.push([0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]);
 
+        setTaskProgress('Cleaning background edges…', 70);
         const removed = floodFillRemove(fresh, seeds, bgRgb, tolerance, feather, decontaminate);
         ctx.putImageData(fresh, 0, 0);
         setDetectedHex(`#${bgRgb[0].toString(16).padStart(2, '0')}${bgRgb[1].toString(16).padStart(2, '0')}${bgRgb[2].toString(16).padStart(2, '0')}`);
         const pct = ((removed / (w * h)) * 100).toFixed(1);
+        completeTaskProgress(`Background removed (${pct}%)!`);
         setStatusMsg(
           removed > 0
-            ? `Removed ${pct}% of edge-connected background pixels. Click any leftover region on the image to erase it with the Magic Wand.`
-            : 'No border pixels matched the current tolerance. Try increasing Tolerance or clicking directly on the background.'
+            ? `Removed ${pct}% of the full background. Need touch-ups? Switch to "Draw / Erase Manually" to erase or restore any spot.`
+            : 'No border pixels matched the current tolerance. Increase Tolerance, click directly on the background, or use "Draw / Erase Manually".'
         );
+      } catch {
+        clearTaskProgress();
       } finally {
         setBusy(false);
       }
     });
   };
 
-  const handleCanvasClick = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const getBgCanvasPoint = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0, scale: 1 };
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width > 0 ? rect.width / canvas.width : 1;
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+      scale,
+    };
+  };
+
+  const drawManualBrush = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = brushSize;
+
+    if (manualAction === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+    } else {
+      const origCanvas = originalCanvasRef.current;
+      if (origCanvas) {
+        const pattern = ctx.createPattern(origCanvas, 'no-repeat');
+        if (pattern) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = pattern;
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(to.x, to.y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  };
+
+  const handleBgPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas || !dims || busy) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - rect.left) / rect.width) * canvas.width);
-    const y = Math.floor(((e.clientY - rect.top) / rect.height) * canvas.height);
+    const pt = getBgCanvasPoint(e);
+    setCursorPos({ x: pt.x * pt.scale, y: pt.y * pt.scale, scale: pt.scale });
+
+    if (toolMode === 'manual') {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      pushHistory(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drawingRef.current = true;
+      lastPointRef.current = { x: pt.x, y: pt.y };
+      drawManualBrush({ x: pt.x, y: pt.y }, { x: pt.x + 0.1, y: pt.y + 0.1 });
+      return;
+    }
+
+    // Auto mode: Magic Wand click removal
+    const x = Math.floor(pt.x);
+    const y = Math.floor(pt.y);
     if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return;
 
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -339,6 +419,26 @@ export function ImageBackgroundRemoverTool() {
     ctx.putImageData(imgData, 0, 0);
     setDetectedHex(`#${targetRgb[0].toString(16).padStart(2, '0')}${targetRgb[1].toString(16).padStart(2, '0')}${targetRgb[2].toString(16).padStart(2, '0')}`);
     setStatusMsg(`Erased ${removed.toLocaleString()} pixels (${wandMode === 'contiguous' ? 'connected area' : 'all matching pixels'}).`);
+  };
+
+  const handleBgPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pt = getBgCanvasPoint(e);
+    setCursorPos({ x: pt.x * pt.scale, y: pt.y * pt.scale, scale: pt.scale });
+    if (toolMode !== 'manual' || !drawingRef.current || !lastPointRef.current) return;
+    drawManualBrush(lastPointRef.current, { x: pt.x, y: pt.y });
+    lastPointRef.current = { x: pt.x, y: pt.y };
+  };
+
+  const handleBgPointerUp = () => {
+    if (drawingRef.current) {
+      drawingRef.current = false;
+      lastPointRef.current = null;
+      setStatusMsg(
+        manualAction === 'erase'
+          ? 'Manual erase stroke saved. Made a mistake? Click Undo or switch to Restore brush.'
+          : 'Restored original image pixels where you brushed.'
+      );
+    }
   };
 
   const handleUndo = () => {
@@ -423,66 +523,125 @@ export function ImageBackgroundRemoverTool() {
       {error && <StatusBanner variant="error">{error}</StatusBanner>}
 
       <div className={file ? 'space-y-5' : 'hidden'}>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-              <span>Color Tolerance</span>
-              <span className="tabular-nums font-mono">{tolerance}</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={120}
-              value={tolerance}
-              onChange={(e) => setTolerance(Number(e.target.value))}
-              className="w-full accent-blue-600"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-              <span>Edge Feather</span>
-              <span className="tabular-nums font-mono">{feather} px</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={4}
-              value={feather}
-              onChange={(e) => setFeather(Number(e.target.value))}
-              className="w-full accent-blue-600"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Magic Wand Mode</label>
-            <select
-              value={wandMode}
-              onChange={(e) => setWandMode(e.target.value as 'contiguous' | 'global')}
-              className={`${inputCls} w-full`}
-            >
-              <option value="contiguous">Contiguous (Connected)</option>
-              <option value="global">Global (All Matching)</option>
-            </select>
-          </div>
-
-          <div className="flex items-end">
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 h-10 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={decontaminate}
-                onChange={(e) => setDecontaminate(e.target.checked)}
-                className="rounded accent-blue-600"
-              />
-              Clean halo / edge fringe
-            </label>
-          </div>
+        {/* Mode Switcher: Auto Full Background vs Manual Draw/Erase */}
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => setToolMode('auto')}
+            className={toolMode === 'auto' ? btnPrimary : btnSecondary}
+          >
+            <Sparkles className="w-4 h-4" />
+            Auto Remove Full Background
+          </button>
+          <button
+            type="button"
+            onClick={() => setToolMode('manual')}
+            className={toolMode === 'manual' ? btnPrimary : btnSecondary}
+          >
+            <Paintbrush className="w-4 h-4" />
+            Draw / Erase Manually (Brush)
+          </button>
         </div>
+
+        {toolMode === 'auto' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>Color Tolerance</span>
+                <span className="tabular-nums font-mono">{tolerance}</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={120}
+                value={tolerance}
+                onChange={(e) => setTolerance(Number(e.target.value))}
+                className="w-full accent-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>Edge Feather</span>
+                <span className="tabular-nums font-mono">{feather} px</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={4}
+                value={feather}
+                onChange={(e) => setFeather(Number(e.target.value))}
+                className="w-full accent-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Magic Wand Mode</label>
+              <div className="relative">
+                <select
+                  value={wandMode}
+                  onChange={(e) => setWandMode(e.target.value as 'contiguous' | 'global')}
+                  className={`${inputCls} w-full appearance-none pr-10 font-medium cursor-pointer`}
+                >
+                  <option value="contiguous">Contiguous (Connected)</option>
+                  <option value="global">Global (All Matching)</option>
+                </select>
+                <ChevronDown className="pointer-events-none w-5 h-5 stroke-[2.5] text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              </div>
+            </div>
+
+            <div className="flex items-end">
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 h-10 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={decontaminate}
+                  onChange={(e) => setDecontaminate(e.target.checked)}
+                  className="rounded accent-emerald-500 h-4 w-4"
+                />
+                Clean halo / edge fringe
+              </label>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-emerald-400/45 bg-emerald-50/40 dark:bg-[#0b1f1c] p-4">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-emerald-100">
+                <span>Brush Size (Erase / Restore)</span>
+                <span className="tabular-nums font-mono text-emerald-600 dark:text-emerald-300">{brushSize} px</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={140}
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
+                className="w-full accent-emerald-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-end gap-2">
+              <button
+                type="button"
+                onClick={() => setManualAction('erase')}
+                className={manualAction === 'erase' ? btnActive : btnSecondary}
+              >
+                <Eraser className="w-4 h-4" /> Erase Background
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualAction('restore')}
+                className={manualAction === 'restore' ? btnActive : btnSecondary}
+              >
+                <Paintbrush className="w-4 h-4" /> Restore Photo
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={handleAutoRemove} disabled={busy} className={btnPrimary}>
             <Sparkles className="w-4 h-4" />
-            {busy ? 'Processing…' : 'Auto-Remove Background'}
+            {busy ? 'Processing…' : 'Remove Full Background'}
           </button>
           <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary}>
             <Undo2 className="w-4 h-4" /> Undo ({historyCount})
@@ -496,16 +655,16 @@ export function ImageBackgroundRemoverTool() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-          <span className="font-medium">Output background:</span>
+          <span className="font-bold">Output background:</span>
           {(['transparent', 'white', 'black', 'custom'] as const).map((opt) => (
             <button
               key={opt}
               type="button"
               onClick={() => setBgPreview(opt)}
-              className={`rounded-md border px-2.5 py-1 capitalize cursor-pointer transition-colors ${
+              className={`rounded-lg border px-3 py-1.5 capitalize cursor-pointer font-semibold transition-colors ${
                 bgPreview === opt
-                  ? 'border-blue-500 bg-blue-600/10 text-blue-600 dark:text-blue-400 font-medium'
-                  : 'border-slate-200 dark:border-[#1B263B] hover:bg-slate-100 dark:hover:bg-[#152038]'
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
+                  : 'border-slate-300 dark:border-[#2a3b57] hover:bg-slate-100 dark:hover:bg-[#152038]'
               }`}
             >
               {opt}
@@ -535,16 +694,47 @@ export function ImageBackgroundRemoverTool() {
           }`}
           style={bgPreviewStyle}
         >
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handleCanvasClick}
-            className="max-w-full max-h-[560px] object-contain cursor-crosshair rounded shadow-sm"
-            title="Click any color region to remove it with the Magic Wand"
-          />
+          <div className="relative inline-block leading-none touch-none select-none">
+            <canvas
+              ref={canvasRef}
+              onPointerDown={handleBgPointerDown}
+              onPointerMove={handleBgPointerMove}
+              onPointerUp={handleBgPointerUp}
+              onPointerCancel={handleBgPointerUp}
+              onPointerLeave={() => {
+                handleBgPointerUp();
+                setCursorPos(null);
+              }}
+              className={`block max-w-full max-h-[560px] object-contain rounded shadow-sm ${
+                toolMode === 'manual' ? 'cursor-none' : 'cursor-crosshair'
+              }`}
+              title={
+                toolMode === 'manual'
+                  ? 'Drag to erase or restore parts of the photo manually'
+                  : 'Click any color region to remove it with the Magic Wand'
+              }
+            />
+            {toolMode === 'manual' && cursorPos && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm ${
+                  manualAction === 'erase' ? 'border-rose-500 bg-rose-500/15' : 'border-emerald-400 bg-emerald-400/15'
+                }`}
+                style={{
+                  left: cursorPos.x,
+                  top: cursorPos.y,
+                  width: Math.max(8, brushSize * cursorPos.scale),
+                  height: Math.max(8, brushSize * cursorPos.scale),
+                }}
+              />
+            )}
+          </div>
         </div>
         {dims && (
           <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            Tip: Click directly on any leftover background patch to erase it. Working canvas: {dims.w} × {dims.h}px.
+            {toolMode === 'manual'
+              ? `Manual brush mode: draw over the image to ${manualAction === 'erase' ? 'erase background' : 'restore original pixels'}. Working canvas: ${dims.w} × ${dims.h}px.`
+              : `Tip: Click "Remove Full Background" or click any leftover color patch. Working canvas: ${dims.w} × ${dims.h}px.`}
           </p>
         )}
       </div>
@@ -705,22 +895,26 @@ function inpaintMaskedRegion(
 }
 
 export function ImageObjectRemoverTool() {
+  const { setTaskProgress, completeTaskProgress, clearTaskProgress } = useProgress();
   const [file, setFile] = useState<File | null>(null);
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
-  const [brushSize, setBrushSize] = useState(28);
+  const [brushSize, setBrushSize] = useState(32);
   const [drawMode, setDrawMode] = useState<'brush' | 'eraser'>('brush');
   const [direction, setDirection] = useState<InpaintDirection>('auto');
   const [grain, setGrain] = useState(2);
   const [busy, setBusy] = useState(false);
   const [hasMask, setHasMask] = useState(false);
+  const [maskHistoryCount, setMaskHistoryCount] = useState(0);
   const [historyCount, setHistoryCount] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number; scale: number } | null>(null);
 
   const imageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const originalRef = useRef<ImageData | null>(null);
   const historyRef = useRef<ImageData[]>([]);
+  const maskHistoryRef = useRef<ImageData[]>([]);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -729,6 +923,8 @@ export function ImageObjectRemoverTool() {
     if (!mc) return;
     const ctx = mc.getContext('2d');
     ctx?.clearRect(0, 0, mc.width, mc.height);
+    maskHistoryRef.current = [];
+    setMaskHistoryCount(0);
     setHasMask(false);
   }, []);
 
@@ -773,12 +969,25 @@ export function ImageObjectRemoverTool() {
 
   const getCanvasPoint = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const mc = maskCanvasRef.current;
-    if (!mc) return { x: 0, y: 0 };
+    if (!mc) return { x: 0, y: 0, scale: 1 };
     const rect = mc.getBoundingClientRect();
+    const scale = rect.width > 0 ? rect.width / mc.width : 1;
     return {
       x: ((e.clientX - rect.left) / rect.width) * mc.width,
       y: ((e.clientY - rect.top) / rect.height) * mc.height,
+      scale,
     };
+  };
+
+  const pushMaskSnapshot = () => {
+    const mc = maskCanvasRef.current;
+    if (!mc) return;
+    const ctx = mc.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const snap = ctx.getImageData(0, 0, mc.width, mc.height);
+    maskHistoryRef.current.push(snap);
+    if (maskHistoryRef.current.length > 20) maskHistoryRef.current.shift();
+    setMaskHistoryCount(maskHistoryRef.current.length);
   };
 
   const strokeAt = (from: { x: number; y: number }, to: { x: number; y: number }) => {
@@ -795,7 +1004,7 @@ export function ImageObjectRemoverTool() {
       ctx.strokeStyle = 'rgba(0,0,0,1)';
     } else {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.58)';
     }
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
@@ -807,23 +1016,45 @@ export function ImageObjectRemoverTool() {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!dims || busy) return;
+    pushMaskSnapshot();
     e.currentTarget.setPointerCapture(e.pointerId);
     drawingRef.current = true;
     const pt = getCanvasPoint(e);
-    lastPointRef.current = pt;
-    strokeAt(pt, { x: pt.x + 0.1, y: pt.y + 0.1 });
+    setCursorPos({ x: pt.x * pt.scale, y: pt.y * pt.scale, scale: pt.scale });
+    lastPointRef.current = { x: pt.x, y: pt.y };
+    strokeAt({ x: pt.x, y: pt.y }, { x: pt.x + 0.1, y: pt.y + 0.1 });
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current || !lastPointRef.current) return;
     const pt = getCanvasPoint(e);
-    strokeAt(lastPointRef.current, pt);
-    lastPointRef.current = pt;
+    setCursorPos({ x: pt.x * pt.scale, y: pt.y * pt.scale, scale: pt.scale });
+    if (!drawingRef.current || !lastPointRef.current) return;
+    strokeAt(lastPointRef.current, { x: pt.x, y: pt.y });
+    lastPointRef.current = { x: pt.x, y: pt.y };
   };
 
   const onPointerUp = () => {
     drawingRef.current = false;
     lastPointRef.current = null;
+  };
+
+  const handleUndoMaskStroke = () => {
+    const mc = maskCanvasRef.current;
+    const prev = maskHistoryRef.current.pop();
+    if (!mc || !prev) return;
+    const ctx = mc.getContext('2d', { willReadFrequently: true });
+    ctx?.putImageData(prev, 0, 0);
+    setMaskHistoryCount(maskHistoryRef.current.length);
+    const d = prev.data;
+    let anyAlpha = false;
+    for (let i = 3; i < d.length; i += 4) {
+      if (d[i] > 20) {
+        anyAlpha = true;
+        break;
+      }
+    }
+    setHasMask(anyAlpha);
+    setStatusMsg('Undid the last brush stroke.');
   };
 
   const handleRemoveObject = () => {
@@ -832,6 +1063,7 @@ export function ImageObjectRemoverTool() {
     if (!ic || !mc) return;
     setBusy(true);
     setError(null);
+    setTaskProgress('Removing selected object…', 30);
     requestAnimationFrame(() => {
       try {
         const ictx = ic.getContext('2d', { willReadFrequently: true });
@@ -849,19 +1081,24 @@ export function ImageObjectRemoverTool() {
           }
         }
         if (count === 0) {
+          clearTaskProgress();
           setError('Paint over the unwanted object or blemish first.');
           return;
         }
 
         const current = ictx.getImageData(0, 0, w, h);
         historyRef.current.push(new ImageData(new Uint8ClampedArray(current.data), w, h));
-        if (historyRef.current.length > 10) historyRef.current.shift();
+        if (historyRef.current.length > 15) historyRef.current.shift();
         setHistoryCount(historyRef.current.length);
 
+        setTaskProgress('Blending surrounding pixels…', 75);
         const filled = inpaintMaskedRegion(current, mask, direction, grain);
         ictx.putImageData(current, 0, 0);
         clearMask();
-        setStatusMsg(`Inpainted ${filled.toLocaleString()} pixels. You can run another pass to refine or remove additional items.`);
+        completeTaskProgress('Object removed!');
+        setStatusMsg(`Removed ${filled.toLocaleString()} pixels. Click "Undo Image" if you want to revert, or brush another spot.`);
+      } catch {
+        clearTaskProgress();
       } finally {
         setBusy(false);
       }
@@ -926,35 +1163,38 @@ export function ImageObjectRemoverTool() {
       <div className={file ? 'space-y-5' : 'hidden'}>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
+            <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
               <span>Brush Size</span>
-              <span className="tabular-nums font-mono">{brushSize} px</span>
+              <span className="tabular-nums font-mono text-emerald-600 dark:text-emerald-300">{brushSize} px</span>
             </div>
             <input
               type="range"
               min={6}
-              max={100}
+              max={120}
               value={brushSize}
               onChange={(e) => setBrushSize(Number(e.target.value))}
-              className="w-full accent-blue-600"
+              className="w-full accent-emerald-500"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Fill Direction</label>
-            <select
-              value={direction}
-              onChange={(e) => setDirection(e.target.value as InpaintDirection)}
-              className={`${inputCls} w-full`}
-            >
-              <option value="auto">Auto (All Sides)</option>
-              <option value="horizontal">Horizontal (Left / Right)</option>
-              <option value="vertical">Vertical (Top / Bottom)</option>
-            </select>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Fill Direction</label>
+            <div className="relative">
+              <select
+                value={direction}
+                onChange={(e) => setDirection(e.target.value as InpaintDirection)}
+                className={`${inputCls} w-full appearance-none pr-10 font-medium cursor-pointer`}
+              >
+                <option value="auto">Auto (All Sides)</option>
+                <option value="horizontal">Horizontal (Left / Right)</option>
+                <option value="vertical">Vertical (Top / Bottom)</option>
+              </select>
+              <ChevronDown className="pointer-events-none w-5 h-5 stroke-[2.5] text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            </div>
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
+            <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
               <span>Texture Grain</span>
               <span className="tabular-nums font-mono">{grain}</span>
             </div>
@@ -964,7 +1204,7 @@ export function ImageObjectRemoverTool() {
               max={8}
               value={grain}
               onChange={(e) => setGrain(Number(e.target.value))}
-              className="w-full accent-blue-600"
+              className="w-full accent-emerald-500"
             />
           </div>
 
@@ -991,11 +1231,14 @@ export function ImageObjectRemoverTool() {
             <Sparkles className="w-4 h-4" />
             {busy ? 'Removing…' : 'Remove Object'}
           </button>
+          <button type="button" onClick={handleUndoMaskStroke} disabled={maskHistoryCount === 0} className={btnSecondary}>
+            <Undo2 className="w-4 h-4" /> Undo Stroke ({maskHistoryCount})
+          </button>
           <button type="button" onClick={clearMask} disabled={!hasMask} className={btnSecondary}>
             Clear Mask
           </button>
           <button type="button" onClick={handleUndo} disabled={historyCount === 0} className={btnSecondary}>
-            <Undo2 className="w-4 h-4" /> Undo ({historyCount})
+            <Undo2 className="w-4 h-4" /> Undo Image ({historyCount})
           </button>
           <button type="button" onClick={handleReset} className={btnSecondary}>
             <RotateCcw className="w-4 h-4" /> Reset
@@ -1019,14 +1262,31 @@ export function ImageObjectRemoverTool() {
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              onPointerLeave={onPointerUp}
-              className="absolute inset-0 w-full h-full cursor-crosshair rounded"
+              onPointerLeave={() => {
+                onPointerUp();
+                setCursorPos(null);
+              }}
+              className="absolute inset-0 w-full h-full cursor-none rounded"
             />
+            {cursorPos && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm ${
+                  drawMode === 'eraser' ? 'border-emerald-400 bg-emerald-400/15' : 'border-rose-500 bg-rose-500/20'
+                }`}
+                style={{
+                  left: cursorPos.x,
+                  top: cursorPos.y,
+                  width: Math.max(8, brushSize * cursorPos.scale),
+                  height: Math.max(8, brushSize * cursorPos.scale),
+                }}
+              />
+            )}
           </div>
         </div>
         {dims && (
           <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            Tip: For wires or vertical poles use Horizontal fill; for horizon lines use Vertical fill. Working canvas: {dims.w} × {dims.h}px.
+            Tip: Use Brush Size to control how wide you paint. Made a mistake? Use "Undo Stroke" before removing, or "Undo Image" after removing. Canvas: {dims.w} × {dims.h}px.
           </p>
         )}
       </div>
