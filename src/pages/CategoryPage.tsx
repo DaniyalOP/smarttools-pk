@@ -50,7 +50,7 @@ export function CategoryPage() {
             <CategoryIcon name={category.iconName} className="w-7 h-7 sm:w-8 sm:h-8 text-white drop-shadow-sm" />
           </span>
           <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="heading-category text-3xl sm:text-5xl leading-tight">
               {category.name}
             </h1>
             <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">

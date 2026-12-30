@@ -36,7 +36,7 @@ export function AllToolsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="heading-category text-3xl sm:text-5xl leading-tight">
           All Tools
         </h1>
         <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400 tabular-nums">

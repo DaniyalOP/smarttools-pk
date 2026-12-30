@@ -1,5 +1,6 @@
-import { Download, FileText, Pause, Play, SkipBack, SkipForward, Square, Upload, Volume2 } from 'lucide-react';
+import { ChevronDown, Download, FileText, Pause, Play, SkipBack, SkipForward, Square, Upload, Volume2 } from 'lucide-react';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useProgress } from '../../../context/ProgressContext';
 import { formatBytes, triggerBlobDownload } from '../../../utils/format';
 import { StatusBanner } from '../../ui/StatusBanner';
 
@@ -13,7 +14,8 @@ const btnPrimary =
 const btnSecondary =
   'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] hover:bg-slate-100 dark:hover:bg-[#152038] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap';
 const inputCls =
-  'h-10 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none';
+  'h-11 rounded-lg border border-slate-300 dark:border-[#2a3b57] bg-white dark:bg-[#0A101D] px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none';
+const selectCls = `${inputCls} w-full appearance-none pr-12 font-medium cursor-pointer`;
 
 const STUDIO_VOICES = [
   { id: 'Kore', label: 'Kore (Balanced, clear)' },
@@ -142,6 +144,7 @@ function buildWavFromPcmChunks(pcmChunks: Uint8Array[], sampleRate = 24000): Blo
 }
 
 export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-US' }) {
+  const { setTaskProgress, completeTaskProgress, clearTaskProgress } = useProgress();
   const isUrdu = defaultLang.startsWith('ur');
   const [text, setText] = useState(isUrdu ? URDU_SAMPLE : ENGLISH_SAMPLE);
   const [engine, setEngine] = useState<'browser' | 'studio'>('studio');
@@ -290,6 +293,9 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
     setIsPaused(false);
     setError(null);
 
+    const speakPct = Math.round(((index + 1) / Math.max(1, browserChunks.length)) * 100);
+    setTaskProgress(`Reading audio (${index + 1}/${browserChunks.length})`, speakPct);
+
     const utter = new SpeechSynthesisUtterance(browserChunks[index]);
     utter.lang = language;
     utter.rate = rate;
@@ -304,6 +310,7 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
         speakChunkAt(next);
       } else {
         stopBrowserPlayback();
+        completeTaskProgress('Completed full text playback!');
         setStatusMsg('Completed full text playback.');
       }
     };
@@ -311,7 +318,8 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
       if (!playingRef.current) return;
       if (ev.error === 'interrupted' || ev.error === 'canceled') return;
       stopBrowserPlayback();
-      setError(`Browser speech error: ${ev.error}. Try switching voices or using Studio AI Audio mode.`);
+      clearTaskProgress();
+      setError(`Browser speech error: ${ev.error}. Try switching voices or using Real AI Voice mode.`);
     };
 
     window.speechSynthesis.cancel();
@@ -385,6 +393,10 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
     setStudioWavBlob(null);
     setStudioBusy(true);
     setStudioProgress({ done: 0, total: studioChunks.length });
+    setTaskProgress(
+      `Generating ${isUrdu ? 'Urdu' : 'English'} AI Voice (0/${studioChunks.length})`,
+      5,
+    );
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -393,6 +405,11 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
     try {
       for (let i = 0; i < studioChunks.length; i++) {
         setActiveChunk(i);
+        const startPct = Math.max(5, Math.round((i / studioChunks.length) * 100));
+        setTaskProgress(
+          `Generating ${isUrdu ? 'Urdu' : 'English'} AI Voice (${i + 1}/${studioChunks.length})`,
+          startPct,
+        );
         const resp = await fetch('/api/tts/synthesize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -413,15 +430,22 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
         const rawBytes = base64ToBytes(payload.data);
         const pcm = stripWavHeaderIfPresent(rawBytes);
         pcmParts.push(pcm);
-        setStudioProgress({ done: i + 1, total: studioChunks.length });
+        const done = i + 1;
+        setStudioProgress({ done, total: studioChunks.length });
+        setTaskProgress(
+          `Generating ${isUrdu ? 'Urdu' : 'English'} AI Voice (${done}/${studioChunks.length})`,
+          Math.round((done / studioChunks.length) * 100),
+        );
       }
 
       const combinedWav = buildWavFromPcmChunks(pcmParts, 24000);
       setStudioWavBlob(combinedWav);
+      completeTaskProgress(`Audio ready! (${words.toLocaleString()} words)`);
       setStatusMsg(
         `Generated complete WAV audio for ${words.toLocaleString()} words (${studioChunks.length} chunk${studioChunks.length === 1 ? '' : 's'}). Play or download below.`
       );
     } catch (err) {
+      clearTaskProgress();
       if (err instanceof DOMException && err.name === 'AbortError') {
         setStatusMsg('Generation canceled.');
       } else {
@@ -556,36 +580,46 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
         <div className="space-y-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Locale</label>
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`${inputCls} w-full`}>
-                {isUrdu ? (
-                  <>
-                    <option value="ur-PK">Urdu (Pakistan · ur-PK)</option>
-                    <option value="ur-IN">Urdu (India · ur-IN)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="en-US">English (US · en-US)</option>
-                    <option value="en-GB">English (UK · en-GB)</option>
-                  </>
-                )}
-              </select>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Locale</label>
+              <div className="relative">
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} className={selectCls}>
+                  {isUrdu ? (
+                    <>
+                      <option value="ur-PK">Urdu (Pakistan · ur-PK)</option>
+                      <option value="ur-IN">Urdu (India · ur-IN)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="en-US">English (US · en-US)</option>
+                      <option value="en-GB">English (UK · en-GB)</option>
+                    </>
+                  )}
+                </select>
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  <ChevronDown className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Browser Voice</label>
-              <select
-                value={selectedVoiceUri}
-                onChange={(e) => setSelectedVoiceUri(e.target.value)}
-                className={`${inputCls} w-full`}
-              >
-                {sortedVoices.length === 0 && <option value="">Default system voice</option>}
-                {sortedVoices.map((v, idx) => (
-                  <option key={`${v.voiceURI}::${v.lang}::${v.name}::${idx}`} value={v.voiceURI}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Device Voice</label>
+              <div className="relative">
+                <select
+                  value={selectedVoiceUri}
+                  onChange={(e) => setSelectedVoiceUri(e.target.value)}
+                  className={selectCls}
+                >
+                  {sortedVoices.length === 0 && <option value="">Default system voice</option>}
+                  {sortedVoices.map((v, idx) => (
+                    <option key={`${v.voiceURI}::${v.lang}::${v.name}::${idx}`} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  <ChevronDown className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -654,35 +688,45 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
         <div className="space-y-4 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D] p-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Locale</label>
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`${inputCls} w-full`}>
-                {isUrdu ? (
-                  <>
-                    <option value="ur-PK">Urdu (Pakistan · ur-PK)</option>
-                    <option value="ur-IN">Urdu (India · ur-IN)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="en-US">English (US · en-US)</option>
-                    <option value="en-GB">English (UK · en-GB)</option>
-                  </>
-                )}
-              </select>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Locale</label>
+              <div className="relative">
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} className={selectCls}>
+                  {isUrdu ? (
+                    <>
+                      <option value="ur-PK">Urdu (Pakistan · ur-PK)</option>
+                      <option value="ur-IN">Urdu (India · ur-IN)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="en-US">English (US · en-US)</option>
+                      <option value="en-GB">English (UK · en-GB)</option>
+                    </>
+                  )}
+                </select>
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  <ChevronDown className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Voice</label>
-              <select value={studioVoice} onChange={(e) => setStudioVoice(e.target.value)} className={`${inputCls} w-full`}>
-                {STUDIO_VOICES.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Voice</label>
+              <div className="relative">
+                <select value={studioVoice} onChange={(e) => setStudioVoice(e.target.value)} className={selectCls}>
+                  {STUDIO_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  <ChevronDown className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Speaking Style (optional)</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Speaking Style (optional)</label>
               <input
                 type="text"
                 maxLength={120}
@@ -703,7 +747,7 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
             >
               <Volume2 className="w-4 h-4" />
               {studioBusy
-                ? `Generating Voice ${studioProgress?.done ?? 0}/${studioProgress?.total ?? studioChunks.length}…`
+                ? `Generating ${Math.round(((studioProgress?.done ?? 0) / Math.max(1, studioProgress?.total ?? studioChunks.length)) * 100)}% (${studioProgress?.done ?? 0}/${studioProgress?.total ?? studioChunks.length})`
                 : `Generate & Play Voice (${studioChunks.length} chunk${studioChunks.length === 1 ? '' : 's'})`}
             </button>
             {studioBusy && (
@@ -714,17 +758,15 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
           </div>
 
           {studioProgress && studioBusy && (
-            <div className="space-y-1.5">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1B263B]">
-                <div
-                  className="h-full bg-blue-600 transition-all duration-300"
-                  style={{ width: `${Math.round((studioProgress.done / Math.max(1, studioProgress.total)) * 100)}%` }}
-                />
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                Processed {studioProgress.done} of {studioProgress.total} chunks…
-              </p>
-            </div>
+            <StatusBanner
+              variant="info"
+              title={`Converting text to ${isUrdu ? 'Urdu' : 'English'} audio…`}
+              progress={Math.round((studioProgress.done / Math.max(1, studioProgress.total)) * 100)}
+            >
+              <span className="tabular-nums text-xs">
+                Processed <strong>{studioProgress.done}</strong> of <strong>{studioProgress.total}</strong> chunks
+              </span>
+            </StatusBanner>
           )}
 
           {studioWavUrl && studioWavBlob && (

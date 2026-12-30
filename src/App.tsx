@@ -3,6 +3,7 @@ import { Layout } from './components/layout/Layout';
 import { ScrollToTop } from './components/layout/ScrollToTop';
 import { FirebaseErrorBoundary } from './components/ui/FirebaseErrorBoundary';
 import { PlatformProvider } from './context/PlatformContext';
+import { ProgressProvider } from './context/ProgressContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AboutPage } from './pages/AboutPage';
 import { AdminPage } from './pages/AdminPage';
@@ -22,7 +23,8 @@ export default function App() {
   return (
     <FirebaseErrorBoundary>
       <ThemeProvider>
-        <PlatformProvider>
+        <ProgressProvider>
+          <PlatformProvider>
           <BrowserRouter>
             <ScrollToTop />
             <Layout>
@@ -43,7 +45,8 @@ export default function App() {
               </Routes>
             </Layout>
           </BrowserRouter>
-        </PlatformProvider>
+          </PlatformProvider>
+        </ProgressProvider>
       </ThemeProvider>
     </FirebaseErrorBoundary>
   );

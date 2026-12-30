@@ -379,7 +379,7 @@ export function HomePage() {
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
         <div className="flex items-end justify-between gap-4 mb-7">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="heading-category text-3xl sm:text-4xl lg:text-[2.6rem] leading-tight">
               Browse by Category
             </h2>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
@@ -425,7 +425,7 @@ export function HomePage() {
                     </div>
                   </div>
                 </div>
-                <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                <h3 className="category-title-font text-[15px] sm:text-[17px] text-slate-900 dark:text-white leading-snug">
                   {cat.name}
                 </h3>
               </Link>
