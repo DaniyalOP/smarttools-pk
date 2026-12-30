@@ -1,9 +1,10 @@
 import { ArrowRight } from 'lucide-react';
-import { useEffect } from 'react';
+import { type CSSProperties, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { CATEGORIES } from '../data/categories';
 import { getToolsByCategory } from '../data/tools';
+import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
 
 export function CategoriesPage() {
@@ -18,7 +19,7 @@ export function CategoriesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       <header className="mb-10 max-w-2xl">
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           Tool Categories
         </h1>
         <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">
@@ -29,29 +30,43 @@ export function CategoriesPage() {
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         {CATEGORIES.map((cat) => {
           const tools = getToolsByCategory(cat.slug);
+          const visual = getCategoryVisual(cat.slug);
+          const neonStyle = {
+            '--tile-bottom': visual.neonBottom,
+            '--tile-glow': visual.neonGlow,
+          } as CSSProperties;
           return (
             <Link
               key={cat.slug}
               to={`/category/${cat.slug}`}
-              className="tile-3d group flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#242F3D] bg-gradient-to-b from-white to-slate-50 dark:from-[#161D27] dark:to-[#10151C] p-4 sm:p-5 hover:border-emerald-500/80"
+              style={neonStyle}
+              className={`tile-3d group flex flex-col justify-between rounded-2xl border ${visual.cardBorder} ${visual.cardBg} p-4 sm:p-5`}
             >
               <div>
-                <div className="flex items-center justify-between mb-3.5">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1117] shadow-[0_3px_0_rgba(15,23,42,0.08)] dark:shadow-[0_3px_0_rgba(0,0,0,0.65)]">
-                    <CategoryIcon name={cat.iconName} className={`w-5 h-5 ${cat.accent}`} />
+                <div className="flex items-start justify-between gap-2 mb-4">
+                  <span
+                    className={`icon-cube-3d inline-flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl text-white shrink-0 ${visual.iconBoxBg}`}
+                    style={{ boxShadow: visual.iconShadow }}
+                  >
+                    <CategoryIcon name={cat.iconName} className="w-6 h-6 sm:w-7 sm:h-7 text-white drop-shadow-sm" />
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {tools.length} tools
-                  </span>
+                  <div className="text-right leading-none">
+                    <div className={`count-3d text-3xl sm:text-4xl tabular-nums ${visual.countColor}`}>
+                      {tools.length}
+                    </div>
+                    <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-white/70">
+                      Tools
+                    </div>
+                  </div>
                 </div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                   {cat.name}
                 </h2>
-                <p className="mt-1.5 hidden sm:block text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
+                <p className="mt-1.5 hidden sm:block text-xs sm:text-sm text-slate-600 dark:text-slate-300/85 leading-relaxed line-clamp-2">
                   {cat.description}
                 </p>
               </div>
-              <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className={`mt-4 inline-flex items-center gap-1.5 text-xs font-bold ${visual.countColor}`}>
                 Open <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>

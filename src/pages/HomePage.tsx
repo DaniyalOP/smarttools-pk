@@ -14,7 +14,7 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ToolCard } from '../components/ui/ToolCard';
@@ -26,6 +26,7 @@ import {
   getPrimaryUniqueTools,
   getToolsByCategory,
 } from '../data/tools';
+import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
 
 type ShowcaseGroup = 'all' | 'docs' | 'money' | 'media';
@@ -35,7 +36,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'invoice-generator',
     group: 'docs' as const,
     icon: FileSpreadsheet,
-    accent: 'text-emerald-500 dark:text-emerald-400',
+    boxBg: 'bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600',
+    boxShadow: '0 4px 0 #047857, 0 8px 16px -4px rgba(16,185,129,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-emerald-50/90 to-white dark:from-[#0f2922] dark:to-[#0a1d19]',
+    cardBorder: 'border-emerald-400/75 dark:border-emerald-400/60',
+    neonBottom: '#059669',
+    neonGlow: 'rgba(16, 185, 129, 0.38)',
     title: 'Invoice & Receipt Maker',
     desc: 'Create PKR / USD business invoices with logo, GST, JazzCash/IBAN notes, and instant PDF print.',
     meta: 'Business · Print PDF',
@@ -44,7 +50,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'resume-builder',
     group: 'docs' as const,
     icon: FileCheck2,
-    accent: 'text-amber-500 dark:text-amber-400',
+    boxBg: 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600',
+    boxShadow: '0 4px 0 #b45309, 0 8px 16px -4px rgba(245,158,11,0.65), inset 0 1px 0 rgba(255,255,255,0.5)',
+    cardBg: 'bg-gradient-to-b from-amber-50/90 to-white dark:from-[#2b1f0b] dark:to-[#1d1508]',
+    cardBorder: 'border-amber-400/75 dark:border-amber-400/60',
+    neonBottom: '#d97706',
+    neonGlow: 'rgba(245, 158, 11, 0.38)',
     title: 'CV / Resume Builder',
     desc: 'Build a modern, ATS-friendly CV with 3 clean themes, photo upload, live preview, and PDF export.',
     meta: 'Jobs · 3 Themes',
@@ -53,7 +64,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'passport-photo-maker',
     group: 'media' as const,
     icon: Camera,
-    accent: 'text-sky-500 dark:text-sky-400',
+    boxBg: 'bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600',
+    boxShadow: '0 4px 0 #0369a1, 0 8px 16px -4px rgba(14,165,233,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-sky-50/90 to-white dark:from-[#0d2236] dark:to-[#091826]',
+    cardBorder: 'border-sky-400/75 dark:border-sky-400/60',
+    neonBottom: '#0284c7',
+    neonGlow: 'rgba(14, 165, 233, 0.38)',
     title: 'Passport Photo Maker',
     desc: 'Turn any selfie into CNIC / Passport / US Visa size and auto-tile 6–8 copies on a 4×6" print sheet.',
     meta: '300 DPI · Print Sheet',
@@ -62,7 +78,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'signature-maker',
     group: 'docs' as const,
     icon: PenTool,
-    accent: 'text-rose-500 dark:text-rose-400',
+    boxBg: 'bg-gradient-to-br from-rose-400 via-rose-500 to-red-600',
+    boxShadow: '0 4px 0 #be123c, 0 8px 16px -4px rgba(244,63,94,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-rose-50/90 to-white dark:from-[#2b101b] dark:to-[#1d0b13]',
+    cardBorder: 'border-rose-400/75 dark:border-rose-400/60',
+    neonBottom: '#e11d48',
+    neonGlow: 'rgba(244, 63, 94, 0.38)',
     title: 'Signature Maker (PNG)',
     desc: 'Draw smoothly or type in cursive script fonts and download a crisp transparent signature PNG.',
     meta: 'Transparent · Ready for PDF',
@@ -71,7 +92,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'salary-zakat-calculator',
     group: 'money' as const,
     icon: Calculator,
-    accent: 'text-teal-500 dark:text-teal-400',
+    boxBg: 'bg-gradient-to-br from-teal-400 via-teal-500 to-cyan-600',
+    boxShadow: '0 4px 0 #0f766e, 0 8px 16px -4px rgba(20,184,166,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-teal-50/90 to-white dark:from-[#0c2729] dark:to-[#081c1e]',
+    cardBorder: 'border-teal-400/75 dark:border-teal-400/60',
+    neonBottom: '#0d9488',
+    neonGlow: 'rgba(20, 184, 166, 0.38)',
     title: 'Salary Tax & Zakat',
     desc: 'Estimate Pakistan salaried income tax & take-home pay, or calculate 2.5% Zakat with Gold/Silver Nisab.',
     meta: 'Finance · PKR',
@@ -80,7 +106,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'loan-emi-calculator',
     group: 'money' as const,
     icon: Calculator,
-    accent: 'text-amber-500 dark:text-amber-400',
+    boxBg: 'bg-gradient-to-br from-indigo-400 via-indigo-500 to-violet-600',
+    boxShadow: '0 4px 0 #4338ca, 0 8px 16px -4px rgba(99,102,241,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-indigo-50/90 to-white dark:from-[#181a38] dark:to-[#111227]',
+    cardBorder: 'border-indigo-400/75 dark:border-indigo-400/60',
+    neonBottom: '#4f46e5',
+    neonGlow: 'rgba(99, 102, 241, 0.38)',
     title: 'Loan / EMI Calculator',
     desc: 'Calculate monthly installments, total markup, and download a full month-by-month CSV schedule.',
     meta: 'Finance · CSV Export',
@@ -89,7 +120,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'whatsapp-link-generator',
     group: 'media' as const,
     icon: MessageCircle,
-    accent: 'text-emerald-500 dark:text-emerald-400',
+    boxBg: 'bg-gradient-to-br from-lime-400 via-emerald-500 to-green-600',
+    boxShadow: '0 4px 0 #15803d, 0 8px 16px -4px rgba(34,197,94,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-lime-50/90 to-white dark:from-[#16290e] dark:to-[#0f1d0a]',
+    cardBorder: 'border-lime-400/75 dark:border-lime-400/60',
+    neonBottom: '#65a30d',
+    neonGlow: 'rgba(132, 204, 22, 0.38)',
     title: 'WhatsApp Direct & QR',
     desc: 'Message numbers without saving contacts and download scan-to-chat QR codes for your shop.',
     meta: 'Business · QR Code',
@@ -98,7 +134,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'social-media-resizer',
     group: 'media' as const,
     icon: Share2,
-    accent: 'text-orange-500 dark:text-orange-400',
+    boxBg: 'bg-gradient-to-br from-orange-400 via-orange-500 to-pink-600',
+    boxShadow: '0 4px 0 #c2410c, 0 8px 16px -4px rgba(249,115,22,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-orange-50/90 to-white dark:from-[#2c170c] dark:to-[#1f1009]',
+    cardBorder: 'border-orange-400/75 dark:border-orange-400/60',
+    neonBottom: '#ea580c',
+    neonGlow: 'rgba(249, 115, 22, 0.38)',
     title: 'Social Media Resizer',
     desc: 'Resize 1 photo into YouTube, Instagram, Story/TikTok, Facebook, LinkedIn & X sizes in one ZIP.',
     meta: '6 Sizes · ZIP Pack',
@@ -107,7 +148,12 @@ const POWERHOUSE_TOOLS = [
     slug: 'urdu-text-to-speech',
     group: 'media' as const,
     icon: Volume2,
-    accent: 'text-teal-500 dark:text-teal-400',
+    boxBg: 'bg-gradient-to-br from-fuchsia-400 via-purple-500 to-indigo-600',
+    boxShadow: '0 4px 0 #7e22ce, 0 8px 16px -4px rgba(168,85,247,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-fuchsia-50/90 to-white dark:from-[#261133] dark:to-[#1a0b24]',
+    cardBorder: 'border-fuchsia-400/75 dark:border-fuchsia-400/60',
+    neonBottom: '#9333ea',
+    neonGlow: 'rgba(217, 70, 239, 0.38)',
     title: 'Urdu Text to Speech',
     desc: 'Convert 10,000+ words of Urdu text into speech with RTL editing and downloadable WAV audio.',
     meta: '10,000+ Words · WAV',
@@ -289,30 +335,38 @@ export function HomePage() {
         <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-3">
           {filteredShowcase.map((item) => {
             const Icon = item.icon;
+            const neonStyle = {
+              '--tile-bottom': item.neonBottom,
+              '--tile-glow': item.neonGlow,
+            } as CSSProperties;
             return (
               <Link
                 key={item.slug}
                 to={`/tools/${item.slug}`}
-                className="tile-3d group flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#242F3D] bg-gradient-to-b from-white to-slate-50 dark:from-[#161D27] dark:to-[#10151C] p-4 sm:p-5 hover:border-emerald-500/80"
+                style={neonStyle}
+                className={`tile-3d group flex flex-col justify-between rounded-2xl border ${item.cardBorder} ${item.cardBg} p-4 sm:p-5`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3.5">
-                    <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1117] shadow-[0_3px_0_rgba(15,23,42,0.08)] dark:shadow-[0_3px_0_rgba(0,0,0,0.65)]">
-                      <Icon className={`w-5 h-5 ${item.accent}`} aria-hidden="true" />
+                    <span
+                      className={`icon-cube-3d inline-flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-2xl text-white shrink-0 ${item.boxBg}`}
+                      style={{ boxShadow: item.boxShadow }}
+                    >
+                      <Icon className="w-6 h-6 text-white drop-shadow-sm" aria-hidden="true" />
                     </span>
                     <ArrowUpRight
-                      className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="w-4 h-4 text-slate-500 dark:text-white/60 group-hover:text-slate-900 dark:group-hover:text-white transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
                   </div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors leading-snug">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
                     {item.title}
                   </h3>
-                  <p className="mt-1.5 hidden sm:block text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p className="mt-1.5 hidden sm:block text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300/85">
                     {item.desc}
                   </p>
                 </div>
-                <div className="mt-3 sm:mt-4 pt-2.5 border-t border-slate-100 dark:border-[#1E2733] text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                <div className="mt-3 sm:mt-4 pt-2.5 border-t border-slate-200/70 dark:border-white/10 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300/80 truncate">
                   {item.meta}
                 </div>
               </Link>
@@ -340,28 +394,40 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {CATEGORIES.map((cat) => {
             const count = getToolsByCategory(cat.slug).length;
+            const visual = getCategoryVisual(cat.slug);
+            const neonStyle = {
+              '--tile-bottom': visual.neonBottom,
+              '--tile-glow': visual.neonGlow,
+            } as CSSProperties;
             return (
               <Link
                 key={cat.slug}
                 to={`/category/${cat.slug}`}
-                className="tile-3d group flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#242F3D] bg-gradient-to-b from-white to-slate-50 dark:from-[#161D27] dark:to-[#10151C] p-4 hover:border-emerald-500/80"
+                style={neonStyle}
+                className={`tile-3d group flex flex-col justify-between rounded-2xl border ${visual.cardBorder} ${visual.cardBg} p-4 sm:p-5`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1117] shadow-[0_2px_0_rgba(15,23,42,0.08)] dark:shadow-[0_2px_0_rgba(0,0,0,0.65)]">
-                      <CategoryIcon name={cat.iconName} className={`w-4 h-4 ${cat.accent}`} />
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <span
+                    className={`icon-cube-3d inline-flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl text-white shrink-0 ${visual.iconBoxBg}`}
+                    style={{ boxShadow: visual.iconShadow }}
+                  >
+                    <CategoryIcon name={cat.iconName} className="w-6 h-6 sm:w-7 sm:h-7 text-white drop-shadow-sm" />
+                  </span>
+                  <div className="text-right leading-none">
+                    <div className={`count-3d text-3xl sm:text-4xl tabular-nums ${visual.countColor}`}>
                       {count}
-                    </span>
+                    </div>
+                    <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-white/75">
+                      Tools
+                    </div>
                   </div>
-                  <h3 className="text-[13px] sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors leading-snug">
-                    {cat.shortName}
-                  </h3>
                 </div>
+                <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                  {cat.name}
+                </h3>
               </Link>
             );
           })}
