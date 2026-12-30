@@ -309,21 +309,39 @@ export function HomePage() {
             </h2>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <div className="inline-flex flex-wrap items-center gap-2.5 self-start md:self-auto">
             {([
-              { id: 'all', label: 'All Featured' },
-              { id: 'docs', label: 'Docs & Jobs' },
-              { id: 'money', label: 'Tax & Money' },
-              { id: 'media', label: 'Media & Voice' },
+              {
+                id: 'all',
+                label: 'All Featured',
+                activeCls: 'border-emerald-300 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_5px_0_#047857,0_0_22px_rgba(16,185,129,0.55)]',
+                idleCls: 'border-emerald-400/75 bg-emerald-500/15 dark:bg-[#0e2d24] text-emerald-700 dark:text-emerald-200 shadow-[0_4px_0_#047857,0_8px_16px_-6px_rgba(16,185,129,0.4)] hover:bg-emerald-500/25',
+              },
+              {
+                id: 'docs',
+                label: 'Docs & Jobs',
+                activeCls: 'border-sky-300 bg-gradient-to-b from-sky-400 to-blue-600 text-white shadow-[0_5px_0_#0369a1,0_0_22px_rgba(14,165,233,0.55)]',
+                idleCls: 'border-sky-400/75 bg-sky-500/15 dark:bg-[#0e253d] text-sky-700 dark:text-sky-200 shadow-[0_4px_0_#0369a1,0_8px_16px_-6px_rgba(14,165,233,0.4)] hover:bg-sky-500/25',
+              },
+              {
+                id: 'money',
+                label: 'Tax & Money',
+                activeCls: 'border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow-[0_5px_0_#b45309,0_0_22px_rgba(245,158,11,0.55)]',
+                idleCls: 'border-amber-400/75 bg-amber-500/15 dark:bg-[#2d200a] text-amber-800 dark:text-amber-200 shadow-[0_4px_0_#b45309,0_8px_16px_-6px_rgba(245,158,11,0.4)] hover:bg-amber-500/25',
+              },
+              {
+                id: 'media',
+                label: 'Media & Voice',
+                activeCls: 'border-fuchsia-300 bg-gradient-to-b from-fuchsia-400 to-purple-600 text-white shadow-[0_5px_0_#7e22ce,0_0_22px_rgba(217,70,239,0.55)]',
+                idleCls: 'border-fuchsia-400/75 bg-fuchsia-500/15 dark:bg-[#281236] text-fuchsia-700 dark:text-fuchsia-200 shadow-[0_4px_0_#7e22ce,0_8px_16px_-6px_rgba(217,70,239,0.4)] hover:bg-fuchsia-500/25',
+              },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setGroup(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                  group === tab.id
-                    ? 'btn-3d-primary text-white'
-                    : 'btn-3d-secondary border border-slate-200 dark:border-[#242F3D] bg-white dark:bg-[#141B24] text-slate-700 dark:text-slate-200'
+                className={`px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-extrabold tracking-tight cursor-pointer whitespace-nowrap transition-all duration-150 hover:-translate-y-0.5 active:translate-y-1 ${
+                  group === tab.id ? tab.activeCls : tab.idleCls
                 }`}
               >
                 {tab.label}

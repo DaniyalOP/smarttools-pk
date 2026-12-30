@@ -1,4 +1,4 @@
-import { ChevronRight, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Home, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { getCategoryBySlug } from '../../data/categories';
@@ -87,6 +87,24 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
       <section className="rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 sm:p-7">
         {children}
       </section>
+
+      {/* Prominent 3D Back to Home Action */}
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 px-7 py-3.5 text-sm sm:text-base font-extrabold text-slate-950 shadow-[0_6px_0_#b45309,0_0_26px_rgba(245,158,11,0.42)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_#b45309]"
+        >
+          <ArrowLeft className="w-5 h-5 stroke-[2.6]" aria-hidden="true" />
+          <Home className="w-5 h-5 stroke-[2.4]" aria-hidden="true" />
+          Back to Home
+        </Link>
+        <Link
+          to="/all-tools"
+          className="btn-3d-primary inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 px-6 py-3.5 text-sm sm:text-base font-extrabold text-white"
+        >
+          Browse All Tools
+        </Link>
+      </div>
 
       {/* About & FAQs */}
       <section className="mt-12 grid gap-10 lg:grid-cols-5 border-t border-slate-200 dark:border-[#1B263B] pt-10">
