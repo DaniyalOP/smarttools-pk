@@ -1,20 +1,20 @@
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   ExternalLink,
   Eye,
   EyeOff,
-  Film,
   Loader2,
   Lock,
   LogOut,
+  Pencil,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Settings,
   ShieldCheck,
-  Trash2,
-  Video,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -28,12 +28,11 @@ import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
-  parseVideoEmbed,
   TOOL_CONFIG_CONSTRAINTS,
 } from '../utils/videoEmbed';
 
 type AdminTab = 'tools' | 'settings';
-type VideoFilter = 'all' | 'with-video' | 'no-video' | 'hidden';
+type GuideFilter = 'all' | 'custom-guide' | 'default-guide' | 'hidden';
 
 export function AdminPage() {
   const {
@@ -55,19 +54,17 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('tools');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [videoFilter, setVideoFilter] = useState<VideoFilter>('all');
+  const [guideFilter, setGuideFilter] = useState<GuideFilter>('all');
 
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Video editor modal state
+  // Guide editor modal state
   const [editingTool, setEditingTool] = useState<ToolDefinition | null>(null);
   const [formEnabled, setFormEnabled] = useState(true);
-  const [formVideoUrl, setFormVideoUrl] = useState('');
   const [formTitle, setFormTitle] = useState('');
-  const [formDuration, setFormDuration] = useState('');
   const [formNote, setFormNote] = useState('');
   const [formSaving, setFormSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -83,7 +80,7 @@ export function AdminPage() {
   useEffect(() => {
     applySeo({
       title: 'Admin Dashboard | SmartTools PK',
-      description: 'Secure admin control panel for managing tools and tutorial videos.',
+      description: 'Secure admin control panel for managing tools, quick guides, and site settings.',
       canonicalPath: '/admin',
     });
   }, []);
@@ -94,7 +91,6 @@ export function AdminPage() {
     setShowQuickGuide(siteSettings.showQuickGuideWhenNoVideo);
   }, [siteSettings]);
 
-  // Auto-hide toast after 3.5s
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 3500);
@@ -106,14 +102,11 @@ export function AdminPage() {
     const existing = toolConfigs[slug];
     setEditingTool(tool);
     setFormEnabled(existing ? existing.enabled : true);
-    setFormVideoUrl(existing?.tutorialVideoUrl || '');
     setFormTitle(existing?.tutorialTitle || '');
-    setFormDuration(existing?.tutorialDuration || '');
     setFormNote(existing?.tutorialNote || '');
     setFormError(null);
   };
 
-  // Support /admin?edit=tool-slug deep links from tool pages
   useEffect(() => {
     const editSlug = searchParams.get('edit');
     if (!editSlug || !isAdmin) return;
@@ -158,9 +151,9 @@ export function AdminPage() {
       await saveToolConfig({
         toolSlug: slug,
         enabled: nextEnabled,
-        tutorialVideoUrl: current?.tutorialVideoUrl || '',
+        tutorialVideoUrl: '',
         tutorialTitle: current?.tutorialTitle || '',
-        tutorialDuration: current?.tutorialDuration || '',
+        tutorialDuration: '',
         tutorialNote: current?.tutorialNote || '',
       });
       setToast({
@@ -180,33 +173,17 @@ export function AdminPage() {
     setFormError(null);
     const slug = editingTool.canonicalSlug || editingTool.slug;
 
-    if (formVideoUrl.trim()) {
-      const parsed = parseVideoEmbed(formVideoUrl);
-      if (parsed.kind === 'invalid') {
-        setFormError(parsed.message);
-        return;
-      }
-    }
-
-    if (
-      formDuration.trim() &&
-      !TOOL_CONFIG_CONSTRAINTS.durationPattern.test(formDuration.trim())
-    ) {
-      setFormError('Duration must look like 1:30, 02:15, or 60s.');
-      return;
-    }
-
     setFormSaving(true);
     try {
       await saveToolConfig({
         toolSlug: slug,
         enabled: formEnabled,
-        tutorialVideoUrl: formVideoUrl,
+        tutorialVideoUrl: '',
         tutorialTitle: formTitle,
-        tutorialDuration: formDuration,
+        tutorialDuration: '',
         tutorialNote: formNote,
       });
-      setToast({ kind: 'success', text: `Saved tutorial settings for ${editingTool.name}.` });
+      setToast({ kind: 'success', text: `Saved guide & settings for ${editingTool.name}.` });
       closeEditor();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Failed to save changes.');
@@ -215,28 +192,17 @@ export function AdminPage() {
     }
   };
 
-  const handleClearVideo = async () => {
+  const handleResetGuide = async () => {
     if (!editingTool) return;
     setFormSaving(true);
     setFormError(null);
     const slug = editingTool.canonicalSlug || editingTool.slug;
     try {
-      if (formEnabled) {
-        await deleteToolConfig(slug);
-      } else {
-        await saveToolConfig({
-          toolSlug: slug,
-          enabled: false,
-          tutorialVideoUrl: '',
-          tutorialTitle: '',
-          tutorialDuration: '',
-          tutorialNote: '',
-        });
-      }
-      setToast({ kind: 'success', text: `Removed tutorial video from ${editingTool.name}.` });
+      await deleteToolConfig(slug);
+      setToast({ kind: 'success', text: `Reset ${editingTool.name} to default guide.` });
       closeEditor();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Failed to remove video.');
+      setFormError(error instanceof Error ? error.message : 'Failed to reset guide.');
     } finally {
       setFormSaving(false);
     }
@@ -268,18 +234,17 @@ export function AdminPage() {
     setToast({ kind: 'success', text: 'Synced latest settings from database.' });
   };
 
-  // KPI metrics
   const stats = useMemo(() => {
-    let withVideo = 0;
+    let customGuide = 0;
     let hidden = 0;
     for (const tool of allTools) {
       const cfg = toolConfigs[tool.canonicalSlug || tool.slug];
-      if (cfg?.tutorialVideoUrl) withVideo += 1;
+      if (cfg && (cfg.tutorialTitle || cfg.tutorialNote)) customGuide += 1;
       if (cfg && !cfg.enabled) hidden += 1;
     }
     return {
       total: allTools.length,
-      withVideo,
+      customGuide,
       active: allTools.length - hidden,
       hidden,
     };
@@ -290,10 +255,11 @@ export function AdminPage() {
     return allTools.filter((tool) => {
       const slug = tool.canonicalSlug || tool.slug;
       const cfg = toolConfigs[slug];
+      const hasCustomGuide = Boolean(cfg && (cfg.tutorialTitle || cfg.tutorialNote));
       if (categoryFilter !== 'all' && tool.category !== categoryFilter) return false;
-      if (videoFilter === 'with-video' && !cfg?.tutorialVideoUrl) return false;
-      if (videoFilter === 'no-video' && cfg?.tutorialVideoUrl) return false;
-      if (videoFilter === 'hidden' && (!cfg || cfg.enabled)) return false;
+      if (guideFilter === 'custom-guide' && !hasCustomGuide) return false;
+      if (guideFilter === 'default-guide' && hasCustomGuide) return false;
+      if (guideFilter === 'hidden' && (!cfg || cfg.enabled)) return false;
       if (!q) return true;
       return (
         tool.name.toLowerCase().includes(q) ||
@@ -301,11 +267,8 @@ export function AdminPage() {
         tool.shortDescription.toLowerCase().includes(q)
       );
     });
-  }, [allTools, toolConfigs, searchQuery, categoryFilter, videoFilter]);
+  }, [allTools, toolConfigs, searchQuery, categoryFilter, guideFilter]);
 
-  const previewEmbed = parseVideoEmbed(formVideoUrl);
-
-  // Loading auth gate
   if (!authReady || adminCheckLoading) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md items-center justify-center px-4">
@@ -317,7 +280,6 @@ export function AdminPage() {
     );
   }
 
-  // Logged-out view
   if (!user) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 sm:py-24">
@@ -329,7 +291,7 @@ export function AdminPage() {
             Admin Login
           </h1>
           <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Sign in with your authorized Google account to manage tools, visibility, site announcements, and tutorial videos.
+            Sign in with your authorized Google account to manage tools, visibility, site announcements, and custom quick guides.
           </p>
 
           <button
@@ -360,7 +322,6 @@ export function AdminPage() {
     );
   }
 
-  // Signed in, but not an authorized admin
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 sm:py-24">
@@ -392,7 +353,6 @@ export function AdminPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1.5">
@@ -428,7 +388,6 @@ export function AdminPage() {
         </div>
       </div>
 
-      {/* Toast */}
       {toast && (
         <div
           className={`mb-6 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
@@ -459,10 +418,10 @@ export function AdminPage() {
 
         <div className="rounded-2xl border border-amber-400/60 dark:border-amber-400/50 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-[#2b1f0b] dark:to-[#1d1508] p-4 sm:p-5 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
           <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-            Tutorial Videos
+            Custom Guides
           </p>
           <p className="count-3d mt-2 text-3xl sm:text-4xl font-black text-amber-600 dark:text-amber-400">
-            {stats.withVideo}
+            {stats.customGuide}
           </p>
         </div>
 
@@ -496,8 +455,8 @@ export function AdminPage() {
               : 'btn-3d-secondary text-slate-700 dark:text-slate-200'
           }`}
         >
-          <Film className="w-4 h-4" />
-          Tools & Tutorial Videos
+          <BookOpen className="w-4 h-4" />
+          Tools &amp; Quick Guides
         </button>
         <button
           type="button"
@@ -513,10 +472,8 @@ export function AdminPage() {
         </button>
       </div>
 
-      {/* Tab 1: Tools & Tutorial Videos */}
       {activeTab === 'tools' && (
         <div className="space-y-5">
-          {/* Filters */}
           <div className="rounded-2xl border border-slate-200 dark:border-[#243041] bg-white dark:bg-[#0f1620] p-4 flex flex-col lg:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -546,17 +503,17 @@ export function AdminPage() {
               {(
                 [
                   { id: 'all', label: 'All' },
-                  { id: 'with-video', label: 'With Video' },
-                  { id: 'no-video', label: 'No Video' },
+                  { id: 'custom-guide', label: 'Custom Guide' },
+                  { id: 'default-guide', label: 'Default Guide' },
                   { id: 'hidden', label: 'Hidden' },
-                ] as { id: VideoFilter; label: string }[]
+                ] as { id: GuideFilter; label: string }[]
               ).map((f) => (
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setVideoFilter(f.id)}
+                  onClick={() => setGuideFilter(f.id)}
                   className={`rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer border transition-colors ${
-                    videoFilter === f.id
+                    guideFilter === f.id
                       ? 'border-emerald-400 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                       : 'border-slate-200 dark:border-[#2a3647] bg-slate-50 dark:bg-[#090e15] text-slate-600 dark:text-slate-300 hover:border-emerald-400/50'
                   }`}
@@ -567,18 +524,16 @@ export function AdminPage() {
             </div>
           </div>
 
-          {/* Result Count */}
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Showing {filteredTools.length} of {allTools.length} tools
           </p>
 
-          {/* Tool Rows */}
           <div className="grid gap-3 md:grid-cols-2">
             {filteredTools.map((tool) => {
               const slug = tool.canonicalSlug || tool.slug;
               const cfg = toolConfigs[slug];
               const isEnabled = cfg ? cfg.enabled : true;
-              const hasVideo = Boolean(cfg?.tutorialVideoUrl);
+              const hasCustomGuide = Boolean(cfg && (cfg.tutorialTitle || cfg.tutorialNote));
               const cat = getCategoryBySlug(tool.category);
               const visual = getCategoryVisual(tool.category);
 
@@ -618,13 +573,10 @@ export function AdminPage() {
                           {cat?.shortName}
                         </span>
                         <span aria-hidden="true" className="text-slate-400">·</span>
-                        {hasVideo ? (
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300">
-                            <Video className="w-3 h-3" />
-                            Video Live{cfg?.tutorialDuration ? ` (${cfg.tutorialDuration})` : ''}
-                          </span>
+                        {hasCustomGuide ? (
+                          <span className="text-amber-600 dark:text-amber-300">Custom Guide</span>
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">No Video</span>
+                          <span className="text-emerald-600 dark:text-emerald-300">Default 4-Step Guide</span>
                         )}
                         {!isEnabled && (
                           <span className="text-rose-600 dark:text-rose-300 font-bold">· Hidden</span>
@@ -653,8 +605,8 @@ export function AdminPage() {
                       onClick={() => openEditor(tool)}
                       className="btn-3d-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white cursor-pointer"
                     >
-                      <Film className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{hasVideo ? 'Edit Video' : 'Add Video'}</span>
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Edit Guide</span>
                     </button>
                   </div>
                 </div>
@@ -664,7 +616,6 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* Tab 2: Site Settings */}
       {activeTab === 'settings' && (
         <div className="max-w-2xl rounded-2xl border border-emerald-400/45 bg-white dark:bg-[#0f1722] p-6 space-y-6">
           <div>
@@ -672,7 +623,7 @@ export function AdminPage() {
               Global Site Settings
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Control your top announcement banner and default tutorial guide behavior for all visitors.
+              Control your top announcement banner and quick guide visibility across the website.
             </p>
           </div>
 
@@ -702,7 +653,7 @@ export function AdminPage() {
               maxLength={TOOL_CONFIG_CONSTRAINTS.announcementMaxLength}
               value={announcementText}
               onChange={(e) => setAnnouncementText(e.target.value)}
-              placeholder="e.g., New free tools and video tutorials added!"
+              placeholder="e.g., New free tools and guides added!"
               className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#0a1018] px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 text-right">
@@ -713,10 +664,10 @@ export function AdminPage() {
           <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#0a1018] p-4 cursor-pointer">
             <div>
               <span className="text-sm font-bold text-slate-900 dark:text-white block">
-                Show Quick Guide on Tools Without Video
+                Show Detailed Quick Guide on All Tools
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Displays a 3-step quick guide bar until you add a custom tutorial video.
+                Displays the 4-step detailed usage guide and pro tips above every tool workspace.
               </span>
             </div>
             <input
@@ -743,22 +694,22 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* Tutorial Video Editor Modal */}
+      {/* Quick Guide Editor Modal */}
       {editingTool && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="tutorial-modal-title"
+          aria-labelledby="guide-modal-title"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-amber-400/60 bg-white dark:bg-[#0f1620] p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-emerald-400/60 bg-white dark:bg-[#0f1620] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
-                  Tutorial Video & Visibility
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Quick Guide &amp; Visibility
                 </span>
                 <h2
-                  id="tutorial-modal-title"
+                  id="guide-modal-title"
                   className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5"
                 >
                   {editingTool.name}
@@ -775,7 +726,6 @@ export function AdminPage() {
             </div>
 
             <div className="space-y-4">
-              {/* Visibility toggle */}
               <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] p-3.5 cursor-pointer">
                 <div>
                   <span className="text-sm font-bold text-slate-900 dark:text-white block">
@@ -793,100 +743,36 @@ export function AdminPage() {
                 />
               </label>
 
-              {/* Video URL */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Tutorial Video URL (HTTPS)
+                  Custom Guide Title (optional)
                 </label>
                 <input
-                  type="url"
-                  maxLength={TOOL_CONFIG_CONSTRAINTS.videoUrlMaxLength}
-                  value={formVideoUrl}
-                  onChange={(e) => setFormVideoUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/... or .mp4"
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-amber-400 focus:outline-none"
+                  type="text"
+                  maxLength={TOOL_CONFIG_CONSTRAINTS.titleMaxLength}
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  placeholder={`Complete Guide: How to Use ${editingTool.name}`}
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Supports YouTube, YouTube Shorts, Vimeo, or direct HTTPS MP4 / WebM links.
-                </p>
               </div>
 
-              {/* Title + Duration */}
-              <div className="grid sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    Custom Video Title (optional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={TOOL_CONFIG_CONSTRAINTS.titleMaxLength}
-                    value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder={`How to use ${editingTool.name}`}
-                    className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-amber-400 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    Duration
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={TOOL_CONFIG_CONSTRAINTS.durationMaxLength}
-                    value={formDuration}
-                    onChange={(e) => setFormDuration(e.target.value)}
-                    placeholder="1:30 or 60s"
-                    className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-amber-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Quick note */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Short Tip / Caption (optional)
+                  Custom Instructions / Pro Tips (optional)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={5}
                   maxLength={TOOL_CONFIG_CONSTRAINTS.noteMaxLength}
                   value={formNote}
                   onChange={(e) => setFormNote(e.target.value)}
-                  placeholder="Short note displayed under the video tutorial..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-amber-400 focus:outline-none resize-none"
+                  placeholder="Write helpful instructions, Urdu/English tips, or notes shown at the top of this tool's guide..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#263344] bg-slate-50 dark:bg-[#090e15] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none resize-none"
                 />
-              </div>
-
-              {/* Live preview */}
-              {previewEmbed.kind === 'iframe' || previewEmbed.kind === 'video' ? (
-                <div>
-                  <span className="block text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1.5">
-                    Live Preview ({previewEmbed.provider})
-                  </span>
-                  <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-emerald-400/40 bg-black">
-                    {previewEmbed.kind === 'iframe' ? (
-                      <iframe
-                        src={previewEmbed.embedUrl}
-                        title="Tutorial video preview"
-                        className="absolute inset-0 h-full w-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                      />
-                    ) : (
-                      <video
-                        src={previewEmbed.embedUrl}
-                        controls
-                        preload="metadata"
-                        className="absolute inset-0 h-full w-full bg-black"
-                      />
-                    )}
-                  </div>
-                </div>
-              ) : previewEmbed.kind === 'invalid' ? (
-                <p className="rounded-xl border border-rose-400/50 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
-                  {previewEmbed.message}
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 text-right">
+                  {formNote.length}/{TOOL_CONFIG_CONSTRAINTS.noteMaxLength}
                 </p>
-              ) : null}
+              </div>
 
               {formError && (
                 <p className="rounded-xl border border-rose-400/50 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
@@ -894,17 +780,16 @@ export function AdminPage() {
                 </p>
               )}
 
-              {/* Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-[#243041]">
                 {toolConfigs[editingTool.canonicalSlug || editingTool.slug] ? (
                   <button
                     type="button"
-                    onClick={() => void handleClearVideo()}
+                    onClick={() => void handleResetGuide()}
                     disabled={formSaving}
                     className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer disabled:opacity-60"
                   >
-                    <Trash2 className="w-4 h-4" />
-                    Remove Video
+                    <RotateCcw className="w-4 h-4" />
+                    Reset to Default
                   </button>
                 ) : (
                   <span />
@@ -929,7 +814,7 @@ export function AdminPage() {
                     ) : (
                       <Save className="w-4 h-4" />
                     )}
-                    Save Video
+                    Save Guide
                   </button>
                 </div>
               </div>

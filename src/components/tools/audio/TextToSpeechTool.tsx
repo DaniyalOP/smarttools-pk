@@ -144,7 +144,7 @@ function buildWavFromPcmChunks(pcmChunks: Uint8Array[], sampleRate = 24000): Blo
 export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-US' }) {
   const isUrdu = defaultLang.startsWith('ur');
   const [text, setText] = useState(isUrdu ? URDU_SAMPLE : ENGLISH_SAMPLE);
-  const [engine, setEngine] = useState<'browser' | 'studio'>('browser');
+  const [engine, setEngine] = useState<'browser' | 'studio'>('studio');
   const [studioAvailable, setStudioAvailable] = useState<boolean | null>(null);
   const [language, setLanguage] = useState<string>(defaultLang);
   const [rate, setRate] = useState(1);
@@ -194,10 +194,15 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
     fetch('/api/tts/status')
       .then((r) => (r.ok ? r.json() : { available: false }))
       .then((d: { available?: boolean }) => {
-        if (active) setStudioAvailable(Boolean(d.available));
+        if (!active) return;
+        const ok = Boolean(d.available);
+        setStudioAvailable(ok);
+        if (!ok) setEngine('browser');
       })
       .catch(() => {
-        if (active) setStudioAvailable(false);
+        if (!active) return;
+        setStudioAvailable(false);
+        setEngine('browser');
       });
     return () => {
       active = false;
@@ -237,7 +242,15 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
 
   const sortedVoices = useMemo(() => {
     const prefix = isUrdu ? 'ur' : 'en';
-    return [...voices].sort((a, b) => {
+    const seen = new Set<string>();
+    const unique: SpeechSynthesisVoice[] = [];
+    for (const v of voices) {
+      const dedupeKey = `${v.voiceURI}::${v.lang}::${v.name}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      unique.push(v);
+    }
+    return unique.sort((a, b) => {
       const am = a.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
       const bm = b.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
       if (am !== bm) return am - bm;
@@ -427,6 +440,21 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
           <button
             type="button"
             onClick={() => {
+              stopBrowserPlayback();
+              setEngine('studio');
+              setError(null);
+            }}
+            className={
+              engine === 'studio'
+                ? 'inline-flex items-center gap-2 rounded-lg border border-emerald-500 bg-emerald-600/15 px-4 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer'
+                : btnSecondary
+            }
+          >
+            <Volume2 className="w-4 h-4" /> Real AI Voice (Listen &amp; Download WAV)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setEngine('browser');
               setError(null);
             }}
@@ -436,22 +464,7 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
                 : btnSecondary
             }
           >
-            <Volume2 className="w-4 h-4" /> Browser Voice (Free Offline)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              stopBrowserPlayback();
-              setEngine('studio');
-              setError(null);
-            }}
-            className={
-              engine === 'studio'
-                ? 'inline-flex items-center gap-2 rounded-lg border border-blue-500 bg-blue-600/10 px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 cursor-pointer'
-                : btnSecondary
-            }
-          >
-            <Download className="w-4 h-4" /> Studio Audio (Download WAV)
+            <Play className="w-4 h-4" /> Device Voice (Offline Fallback)
           </button>
         </div>
 
@@ -462,7 +475,7 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
 
       {engine === 'browser' && isUrdu && voices.length > 0 && !hasMatchingBrowserVoice && (
         <StatusBanner variant="warning">
-          No Urdu voice pack is currently installed in your browser/OS. Switch to <strong>Studio Audio</strong> for natural Urdu voice generation and WAV download, or install an Urdu speech pack in your system settings.
+          Your device does not have an offline Urdu voice pack installed. Switch back to <strong>Real AI Voice (Listen &amp; Download WAV)</strong> above for natural Urdu speech generation.
         </StatusBanner>
       )}
 
@@ -567,8 +580,8 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
                 className={`${inputCls} w-full`}
               >
                 {sortedVoices.length === 0 && <option value="">Default system voice</option>}
-                {sortedVoices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
+                {sortedVoices.map((v, idx) => (
+                  <option key={`${v.voiceURI}::${v.lang}::${v.name}::${idx}`} value={v.voiceURI}>
                     {v.name} ({v.lang})
                   </option>
                 ))}
@@ -690,8 +703,8 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
             >
               <Volume2 className="w-4 h-4" />
               {studioBusy
-                ? `Synthesizing ${studioProgress?.done ?? 0}/${studioProgress?.total ?? studioChunks.length}…`
-                : `Generate Full WAV (${studioChunks.length} chunk${studioChunks.length === 1 ? '' : 's'})`}
+                ? `Generating Voice ${studioProgress?.done ?? 0}/${studioProgress?.total ?? studioChunks.length}…`
+                : `Generate & Play Voice (${studioChunks.length} chunk${studioChunks.length === 1 ? '' : 's'})`}
             </button>
             {studioBusy && (
               <button type="button" onClick={() => abortRef.current?.abort()} className={btnSecondary}>
@@ -715,18 +728,18 @@ export function TextToSpeechTool({ defaultLang }: { defaultLang: 'ur-PK' | 'en-U
           )}
 
           {studioWavUrl && studioWavBlob && (
-            <div className="space-y-3 rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-4">
-              <audio controls src={studioWavUrl} className="w-full" />
+            <div className="space-y-3 rounded-lg border border-emerald-400/50 bg-white dark:bg-[#0D1424] p-4">
+              <audio controls autoPlay src={studioWavUrl} className="w-full" />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  24 kHz mono PCM WAV · {formatBytes(studioWavBlob.size)}
+                  24 kHz clear natural audio · {formatBytes(studioWavBlob.size)}
                 </span>
                 <button
                   type="button"
                   onClick={() => triggerBlobDownload(studioWavBlob, `smarttools-${isUrdu ? 'urdu' : 'english'}-tts.wav`)}
                   className={btnPrimary}
                 >
-                  <Download className="w-4 h-4" /> Download Full WAV
+                  <Download className="w-4 h-4" /> Download WAV Audio
                 </button>
               </div>
             </div>
