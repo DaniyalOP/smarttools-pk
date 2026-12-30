@@ -9,9 +9,11 @@ import {
   Lock,
   MessageCircle,
   PenTool,
+  Scissors,
   Share2,
   Smartphone,
   Volume2,
+  Wand2,
   Zap,
 } from 'lucide-react';
 import { type CSSProperties, useEffect, useState } from 'react';
@@ -19,6 +21,7 @@ import { Link } from 'react-router-dom';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ToolCard } from '../components/ui/ToolCard';
 import { ToolSearchBar } from '../components/ui/ToolSearchBar';
+import heroMachineryImg from '../assets/images/smarttools_machinery_hero_1798644164385.jpg';
 import { CATEGORIES } from '../data/categories';
 import { HOMEPAGE_FAQS } from '../data/faqs';
 import {
@@ -26,12 +29,97 @@ import {
   getPrimaryUniqueTools,
   getToolsByCategory,
 } from '../data/tools';
+import { usePlatform } from '../context/PlatformContext';
 import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
 
 type ShowcaseGroup = 'all' | 'docs' | 'money' | 'media';
 
 const POWERHOUSE_TOOLS = [
+  {
+    slug: 'image-background-remover',
+    group: 'media' as const,
+    icon: Scissors,
+    boxBg: 'bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600',
+    boxShadow: '0 4px 0 #0f766e, 0 8px 16px -4px rgba(16,185,129,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-emerald-50/90 to-white dark:from-[#0d2a26] dark:to-[#091c1a]',
+    cardBorder: 'border-emerald-400/75 dark:border-emerald-400/60',
+    neonBottom: '#059669',
+    neonGlow: 'rgba(16, 185, 129, 0.42)',
+    title: 'Background Remover',
+    desc: 'Remove full image backgrounds automatically in one tap or erase & restore manually with a live brush.',
+    meta: 'Creator · Auto & Brush',
+  },
+  {
+    slug: 'image-object-remover',
+    group: 'media' as const,
+    icon: Wand2,
+    boxBg: 'bg-gradient-to-br from-rose-400 via-pink-500 to-fuchsia-600',
+    boxShadow: '0 4px 0 #be123c, 0 8px 16px -4px rgba(244,63,94,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-rose-50/90 to-white dark:from-[#2d1020] dark:to-[#1d0b16]',
+    cardBorder: 'border-rose-400/75 dark:border-rose-400/60',
+    neonBottom: '#e11d48',
+    neonGlow: 'rgba(244, 63, 94, 0.42)',
+    title: 'Object Remover',
+    desc: 'Erase unwanted text, handles, marks, or objects with Smart Patch blending, brush size & Undo.',
+    meta: 'Creator · Smart Patch',
+  },
+  {
+    slug: 'urdu-text-to-speech',
+    group: 'media' as const,
+    icon: Volume2,
+    boxBg: 'bg-gradient-to-br from-fuchsia-400 via-purple-500 to-indigo-600',
+    boxShadow: '0 4px 0 #7e22ce, 0 8px 16px -4px rgba(168,85,247,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-fuchsia-50/90 to-white dark:from-[#261133] dark:to-[#1a0b24]',
+    cardBorder: 'border-fuchsia-400/75 dark:border-fuchsia-400/60',
+    neonBottom: '#9333ea',
+    neonGlow: 'rgba(217, 70, 239, 0.42)',
+    title: 'Text to Speech (Urdu / AI)',
+    desc: 'Convert Urdu & English scripts into natural studio voice audio and download WAV files instantly.',
+    meta: 'Creator · AI Voice WAV',
+  },
+  {
+    slug: 'social-media-resizer',
+    group: 'media' as const,
+    icon: Share2,
+    boxBg: 'bg-gradient-to-br from-orange-400 via-orange-500 to-pink-600',
+    boxShadow: '0 4px 0 #c2410c, 0 8px 16px -4px rgba(249,115,22,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-orange-50/90 to-white dark:from-[#2c170c] dark:to-[#1f1009]',
+    cardBorder: 'border-orange-400/75 dark:border-orange-400/60',
+    neonBottom: '#ea580c',
+    neonGlow: 'rgba(249, 115, 22, 0.38)',
+    title: 'Social Media Resizer',
+    desc: 'Resize 1 photo into YouTube, Instagram, Story/TikTok, Facebook, LinkedIn & X sizes in one ZIP.',
+    meta: '6 Sizes · ZIP Pack',
+  },
+  {
+    slug: 'passport-photo-maker',
+    group: 'media' as const,
+    icon: Camera,
+    boxBg: 'bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600',
+    boxShadow: '0 4px 0 #0369a1, 0 8px 16px -4px rgba(14,165,233,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-sky-50/90 to-white dark:from-[#0d2236] dark:to-[#091826]',
+    cardBorder: 'border-sky-400/75 dark:border-sky-400/60',
+    neonBottom: '#0284c7',
+    neonGlow: 'rgba(14, 165, 233, 0.38)',
+    title: 'Passport Photo Maker',
+    desc: 'Turn any selfie into CNIC / Passport / US Visa size and auto-tile 6–8 copies on a 4×6" print sheet.',
+    meta: '300 DPI · Print Sheet',
+  },
+  {
+    slug: 'whatsapp-link-generator',
+    group: 'media' as const,
+    icon: MessageCircle,
+    boxBg: 'bg-gradient-to-br from-lime-400 via-emerald-500 to-green-600',
+    boxShadow: '0 4px 0 #15803d, 0 8px 16px -4px rgba(34,197,94,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    cardBg: 'bg-gradient-to-b from-lime-50/90 to-white dark:from-[#16290e] dark:to-[#0f1d0a]',
+    cardBorder: 'border-lime-400/75 dark:border-lime-400/60',
+    neonBottom: '#65a30d',
+    neonGlow: 'rgba(132, 204, 22, 0.38)',
+    title: 'WhatsApp Direct & QR',
+    desc: 'Message numbers without saving contacts and download scan-to-chat QR codes for your shop.',
+    meta: 'Business · QR Code',
+  },
   {
     slug: 'invoice-generator',
     group: 'docs' as const,
@@ -59,20 +147,6 @@ const POWERHOUSE_TOOLS = [
     title: 'CV / Resume Builder',
     desc: 'Build a modern, ATS-friendly CV with 3 clean themes, photo upload, live preview, and PDF export.',
     meta: 'Jobs · 3 Themes',
-  },
-  {
-    slug: 'passport-photo-maker',
-    group: 'media' as const,
-    icon: Camera,
-    boxBg: 'bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600',
-    boxShadow: '0 4px 0 #0369a1, 0 8px 16px -4px rgba(14,165,233,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
-    cardBg: 'bg-gradient-to-b from-sky-50/90 to-white dark:from-[#0d2236] dark:to-[#091826]',
-    cardBorder: 'border-sky-400/75 dark:border-sky-400/60',
-    neonBottom: '#0284c7',
-    neonGlow: 'rgba(14, 165, 233, 0.38)',
-    title: 'Passport Photo Maker',
-    desc: 'Turn any selfie into CNIC / Passport / US Visa size and auto-tile 6–8 copies on a 4×6" print sheet.',
-    meta: '300 DPI · Print Sheet',
   },
   {
     slug: 'signature-maker',
@@ -116,48 +190,6 @@ const POWERHOUSE_TOOLS = [
     desc: 'Calculate monthly installments, total markup, and download a full month-by-month CSV schedule.',
     meta: 'Finance · CSV Export',
   },
-  {
-    slug: 'whatsapp-link-generator',
-    group: 'media' as const,
-    icon: MessageCircle,
-    boxBg: 'bg-gradient-to-br from-lime-400 via-emerald-500 to-green-600',
-    boxShadow: '0 4px 0 #15803d, 0 8px 16px -4px rgba(34,197,94,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
-    cardBg: 'bg-gradient-to-b from-lime-50/90 to-white dark:from-[#16290e] dark:to-[#0f1d0a]',
-    cardBorder: 'border-lime-400/75 dark:border-lime-400/60',
-    neonBottom: '#65a30d',
-    neonGlow: 'rgba(132, 204, 22, 0.38)',
-    title: 'WhatsApp Direct & QR',
-    desc: 'Message numbers without saving contacts and download scan-to-chat QR codes for your shop.',
-    meta: 'Business · QR Code',
-  },
-  {
-    slug: 'social-media-resizer',
-    group: 'media' as const,
-    icon: Share2,
-    boxBg: 'bg-gradient-to-br from-orange-400 via-orange-500 to-pink-600',
-    boxShadow: '0 4px 0 #c2410c, 0 8px 16px -4px rgba(249,115,22,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
-    cardBg: 'bg-gradient-to-b from-orange-50/90 to-white dark:from-[#2c170c] dark:to-[#1f1009]',
-    cardBorder: 'border-orange-400/75 dark:border-orange-400/60',
-    neonBottom: '#ea580c',
-    neonGlow: 'rgba(249, 115, 22, 0.38)',
-    title: 'Social Media Resizer',
-    desc: 'Resize 1 photo into YouTube, Instagram, Story/TikTok, Facebook, LinkedIn & X sizes in one ZIP.',
-    meta: '6 Sizes · ZIP Pack',
-  },
-  {
-    slug: 'urdu-text-to-speech',
-    group: 'media' as const,
-    icon: Volume2,
-    boxBg: 'bg-gradient-to-br from-fuchsia-400 via-purple-500 to-indigo-600',
-    boxShadow: '0 4px 0 #7e22ce, 0 8px 16px -4px rgba(168,85,247,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
-    cardBg: 'bg-gradient-to-b from-fuchsia-50/90 to-white dark:from-[#261133] dark:to-[#1a0b24]',
-    cardBorder: 'border-fuchsia-400/75 dark:border-fuchsia-400/60',
-    neonBottom: '#9333ea',
-    neonGlow: 'rgba(217, 70, 239, 0.38)',
-    title: 'Urdu Text to Speech',
-    desc: 'Convert 10,000+ words of Urdu text into speech with RTL editing and downloadable WAV audio.',
-    meta: '10,000+ Words · WAV',
-  },
 ];
 
 const WHY_ITEMS = [
@@ -184,10 +216,15 @@ const WHY_ITEMS = [
 ];
 
 export function HomePage() {
+  const { isToolVisible } = usePlatform();
   const [group, setGroup] = useState<ShowcaseGroup>('all');
-  const popular = getPopularTools().slice(0, 8);
+  const popular = getPopularTools().filter((t) => isToolVisible(t.slug)).slice(0, 8);
   const totalTools = getPrimaryUniqueTools().length;
-  const filteredShowcase = group === 'all' ? POWERHOUSE_TOOLS : POWERHOUSE_TOOLS.filter((t) => t.group === group);
+  const imageCategoryTools = getToolsByCategory('image-tools').filter(
+    (t) => !t.canonicalSlug && isToolVisible(t.slug)
+  );
+  const visiblePowerhouse = POWERHOUSE_TOOLS.filter((t) => isToolVisible(t.slug));
+  const filteredShowcase = group === 'all' ? visiblePowerhouse : visiblePowerhouse.filter((t) => t.group === group);
 
   useEffect(() => {
     applySeo({
@@ -238,43 +275,56 @@ export function HomePage() {
               </p>
 
               <div className="mt-8 max-w-xl">
-                <ToolSearchBar size="lg" placeholder="Search — Invoice, CV, Passport Photo, Zakat, Background..." />
+                <ToolSearchBar size="lg" placeholder="Search — BG Remover, Object Remover, TTS, CV, PDF..." />
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3.5">
-                <Link
-                  to="/tools/invoice-generator"
-                  className="btn-3d-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white whitespace-nowrap"
-                >
-                  Open Invoice Maker <ArrowRight className="w-4 h-4" />
-                </Link>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <Link
                   to="/all-tools"
-                  className="btn-3d-secondary inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-[#2A3544] bg-white dark:bg-[#141B24] px-5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
+                  className="inline-flex items-center gap-2.5 rounded-2xl border border-cyan-200 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 px-6 sm:px-7 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-[0_6px_0_#0369a1,0_0_28px_rgba(20,184,166,0.55),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-1 active:shadow-[0_1px_0_#0369a1] whitespace-nowrap"
                 >
+                  <Zap className="w-5 h-5 fill-amber-300 text-amber-200" aria-hidden="true" />
                   Explore All {totalTools} Tools
+                  <ArrowRight className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
                 </Link>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <span className="font-medium text-slate-700 dark:text-slate-300">Quick launch:</span>
-                <Link to="/tools/resume-builder" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">CV Builder</Link>
-                <Link to="/tools/passport-photo-maker" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Passport Photo</Link>
-                <Link to="/tools/signature-maker" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Signature PNG</Link>
-                <Link to="/tools/whatsapp-link-generator" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">WhatsApp QR</Link>
+              <div className="mt-5 space-y-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Quick Launch
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { to: '/tools/image-background-remover', label: 'BG Remover', icon: Scissors, cls: 'btn-3d-primary border border-emerald-300 text-white' },
+                    { to: '/tools/image-object-remover', label: 'Object Remover', icon: Wand2, cls: 'btn-3d-rose' },
+                    { to: '/tools/urdu-text-to-speech', label: 'Text to Speech', icon: Volume2, cls: 'btn-3d-violet' },
+                    { to: '/tools/resume-builder', label: 'CV Builder', icon: FileCheck2, cls: 'btn-3d-amber' },
+                    { to: '/tools/passport-photo-maker', label: 'Passport Photo', icon: Camera, cls: 'btn-3d-sky' },
+                    { to: '/tools/signature-maker', label: 'Signature PNG', icon: PenTool, cls: 'border border-pink-300 bg-gradient-to-b from-pink-400 to-rose-600 text-white shadow-[0_3.5px_0_#9f1239,0_6px_14px_-5px_rgba(236,72,153,0.5)] hover:brightness-105' },
+                    { to: '/tools/whatsapp-link-generator', label: 'WhatsApp QR', icon: MessageCircle, cls: 'border border-lime-300 bg-gradient-to-b from-lime-400 to-green-600 text-slate-950 shadow-[0_3.5px_0_#15803d,0_6px_14px_-5px_rgba(132,204,22,0.5)] hover:brightness-105' },
+                  ].map(({ to, label, icon: ChipIcon, cls }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 ${cls}`}
+                    >
+                      <ChipIcon className="w-3.5 h-3.5 stroke-[2.4]" aria-hidden="true" />
+                      {label}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-[#222B38] bg-[#090C10] min-h-[260px] lg:min-h-[420px] shadow-2xl shadow-emerald-950/20">
+            <div className="relative overflow-hidden rounded-2xl border border-emerald-400/35 dark:border-emerald-400/30 bg-[#090C10] min-h-[260px] lg:min-h-[420px] shadow-[0_14px_40px_-10px_rgba(16,185,129,0.28)]">
               <img
-                src="/src/assets/images/smarttools_hero_studio_1798623665161.jpg"
-                alt="SmartTools PK precision studio abstract glass artwork"
-                referrerPolicy="no-referrer"
+                src={heroMachineryImg}
+                alt="SmartTools PK digital toolbox with camera, microphone, gears, PDF documents, and calculator"
                 className="h-full w-full object-cover"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#090C10]/85 via-[#090C10]/20 to-transparent"
+                className="absolute inset-0 bg-gradient-to-t from-[#090C10]/85 via-transparent to-transparent"
               />
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
                 <div className="grid grid-cols-3 gap-4 border-t border-white/15 pt-4 text-white">
@@ -390,6 +440,32 @@ export function HomePage() {
               </Link>
             );
           })}
+        </div>
+      </section>
+
+      {/* Complete Image Tools Category directly below All Featured */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18">
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <div>
+            <h2 className="heading-category text-3xl sm:text-4xl lg:text-[2.5rem] leading-tight">
+              Image Tools
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+              All {imageCategoryTools.length} image editors, removers, converters, and resizers in one place.
+            </p>
+          </div>
+          <Link
+            to="/category/image-tools"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+          >
+            View all <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          {imageCategoryTools.map((tool) => (
+            <ToolCard key={tool.slug} tool={tool} showCategory={false} />
+          ))}
         </div>
       </section>
 
