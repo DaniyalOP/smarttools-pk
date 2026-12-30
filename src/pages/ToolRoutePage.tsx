@@ -18,6 +18,7 @@ const SeoToolsSuite = lazy(() => import('../components/tools/seo/SeoToolsSuite')
 const AudioToolsSuite = lazy(() => import('../components/tools/audio/AudioToolsSuite'));
 const VideoToolsSuite = lazy(() => import('../components/tools/video/VideoToolsSuite'));
 const FileToolsSuite = lazy(() => import('../components/tools/file/FileToolsSuite'));
+const ProToolsSuite = lazy(() => import('../components/tools/pro/ProToolsSuite'));
 
 export function ToolRoutePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -58,6 +59,7 @@ export function ToolRoutePage() {
       case 'audio': return <AudioToolsSuite slug={activeSlug} />;
       case 'video': return <VideoToolsSuite slug={activeSlug} />;
       case 'file': return <FileToolsSuite slug={activeSlug} />;
+      case 'pro': return <ProToolsSuite slug={activeSlug} />;
       default: return <TextToolsSuite slug={activeSlug} />;
     }
   };

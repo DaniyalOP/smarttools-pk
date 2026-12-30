@@ -26,7 +26,8 @@ export type ToolSuite =
   | 'seo'
   | 'audio'
   | 'video'
-  | 'file';
+  | 'file'
+  | 'pro';
 
 export interface ToolFaq {
   question: string;

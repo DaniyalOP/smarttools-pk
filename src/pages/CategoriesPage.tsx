@@ -26,31 +26,33 @@ export function CategoriesPage() {
         </p>
       </header>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         {CATEGORIES.map((cat) => {
           const tools = getToolsByCategory(cat.slug);
           return (
             <Link
               key={cat.slug}
               to={`/category/${cat.slug}`}
-              className="group flex flex-col justify-between rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-6 transition-colors hover:border-blue-500/50 hover:bg-slate-50 dark:hover:bg-[#111A2E]"
+              className="tile-3d group flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-[#242F3D] bg-gradient-to-b from-white to-slate-50 dark:from-[#161D27] dark:to-[#10151C] p-4 sm:p-5 hover:border-emerald-500/80"
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <CategoryIcon name={cat.iconName} className={`w-6 h-6 ${cat.accent}`} />
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1117] shadow-[0_3px_0_rgba(15,23,42,0.08)] dark:shadow-[0_3px_0_rgba(0,0,0,0.65)]">
+                    <CategoryIcon name={cat.iconName} className={`w-5 h-5 ${cat.accent}`} />
+                  </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     {tools.length} tools
                   </span>
                 </div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors">
                   {cat.name}
                 </h2>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="mt-1.5 hidden sm:block text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
                   {cat.description}
                 </p>
               </div>
-              <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400">
-                Open category <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+              <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                Open <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>
           );

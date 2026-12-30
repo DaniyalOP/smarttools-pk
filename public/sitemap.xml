@@ -155,4 +155,12 @@
   <url><loc>https://smarttoolspk.example.com/tools/json-to-csv</loc><priority>0.8</priority></url>
   <url><loc>https://smarttoolspk.example.com/tools/xml-to-json</loc><priority>0.8</priority></url>
   <url><loc>https://smarttoolspk.example.com/tools/file-metadata-viewer</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/invoice-generator</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/resume-builder</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/signature-maker</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/passport-photo-maker</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/salary-zakat-calculator</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/loan-emi-calculator</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/whatsapp-link-generator</loc><priority>0.8</priority></url>
+  <url><loc>https://smarttoolspk.example.com/tools/social-media-resizer</loc><priority>0.8</priority></url>
 </urlset>

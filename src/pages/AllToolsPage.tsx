@@ -31,15 +31,15 @@ export function AllToolsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           All Tools
         </h1>
         <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400 tabular-nums">
-          Explore all {allCount} utilities organized across 12 categories. Filter by name or category below.
+          Explore all {allCount} utilities organized across 12 categories in one quick-launch grid.
         </p>
       </header>
 
-      <div className="space-y-4 mb-8">
+      <div className="space-y-5 mb-8">
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -47,18 +47,18 @@ export function AllToolsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tools by name, keyword, or category..."
-            className="h-11 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] pl-10 pr-4 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+            className="h-11 w-full rounded-xl border border-slate-200 dark:border-[#242F3D] bg-white dark:bg-[#11161D] pl-10 pr-4 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-blue-600 text-white'
-                : 'border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] text-slate-600 dark:text-slate-300 hover:border-blue-500/50'
+                ? 'btn-3d-primary text-white'
+                : 'btn-3d-secondary border border-slate-200 dark:border-[#242F3D] bg-white dark:bg-[#141B24] text-slate-700 dark:text-slate-200 hover:border-emerald-500/60'
             }`}
           >
             All ({allCount})
@@ -68,10 +68,10 @@ export function AllToolsPage() {
               key={cat.slug}
               type="button"
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory === cat.slug
-                  ? 'bg-blue-600 text-white'
-                  : 'border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] text-slate-600 dark:text-slate-300 hover:border-blue-500/50'
+                  ? 'btn-3d-primary text-white'
+                  : 'btn-3d-secondary border border-slate-200 dark:border-[#242F3D] bg-white dark:bg-[#141B24] text-slate-700 dark:text-slate-200 hover:border-emerald-500/60'
               }`}
             >
               {cat.shortName}
@@ -80,12 +80,12 @@ export function AllToolsPage() {
         </div>
       </div>
 
-      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 tabular-nums">
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 tabular-nums">
         Showing {filtered.length} {filtered.length === 1 ? 'tool' : 'tools'}
       </p>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-12 text-center">
+        <div className="rounded-2xl border border-slate-200 dark:border-[#242F3D] bg-white dark:bg-[#11161D] p-12 text-center">
           <p className="text-sm text-slate-600 dark:text-slate-400">
             No tools matched your search. Clear your filters to view all utilities.
           </p>
@@ -95,13 +95,13 @@ export function AllToolsPage() {
               setQuery('');
               setSelectedCategory('all');
             }}
-            className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors cursor-pointer"
+            className="btn-3d-primary mt-5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
           >
             Reset Filters
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((tool) => (
             <ToolCard key={tool.slug} tool={tool} />
           ))}
