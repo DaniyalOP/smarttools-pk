@@ -1176,6 +1176,62 @@ export const TOOLS: ToolDefinition[] = [
     status: 'live',
     faqs: makeDefaultFaqs('Data Storage Converter'),
   },
+  {
+    slug: 'fuel-average-calculator',
+    name: 'Bike & Car Fuel Average Calculator',
+    shortDescription: 'Calculate km/l mileage, cost per km, and total trip fuel cost in PKR.',
+    description: 'Check exact bike or car fuel average (km/l), liters per 100 km, cost per kilometer, and optional total trip cost in PKR—100% locally in your browser with instant results.',
+    metaTitle: 'Fuel Average Calculator – Bike & Car km/l | SmartTools PK',
+    metaDescription: 'Calculate bike and car fuel average in km/l, cost per km, and total trip petrol cost in PKR. Free, fast, mobile-first browser calculator.',
+    category: 'calculator-tools',
+    suite: 'calculator',
+    keywords: ['fuel', 'average', 'mileage', 'bike', 'car', 'petrol', 'km/l', 'pakistan', 'پٹرول', 'ایوریج'],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    faqs: [
+      {
+        question: 'How do I calculate my bike or car fuel average accurately?',
+        answer: 'Fill the fuel tank completely, reset your trip meter to zero, drive normally, refill to full again, and enter the kilometers driven and exact liters refilled into the calculator.',
+      },
+      {
+        question: 'Can I calculate trip cost without entering a petrol price?',
+        answer: 'Yes. The fuel price per liter field is optional—leaving it blank still calculates your exact km/l average and L/100 km consumption instantly.',
+      },
+      {
+        question: 'Does this fuel average calculator work for both bikes and cars?',
+        answer: 'Yes. The formula (distance ÷ liters) works identically for motorcycles like Honda 70/125, scooters, hatchbacks, sedans, and SUVs.',
+      },
+    ],
+  },
+  {
+    slug: 'electricity-bill-calculator',
+    name: 'Pakistan Electricity Bill Estimator',
+    shortDescription: 'Estimate domestic PKR electricity bills with editable slab rates, FPA & GST.',
+    description: 'Calculate an approximate Pakistan residential electricity bill for Protected or Unprotected meters using editable slab rates, optional GST %, Fuel Price Adjustment (FPA), and a clear slab-by-slab breakdown table.',
+    metaTitle: 'Pakistan Electricity Bill Estimator (Slabs) | SmartTools PK',
+    metaDescription: 'Estimate your Pakistan electricity bill with editable residential slab rates, Protected/Unprotected modes, optional GST, FPA, and slab breakdown.',
+    category: 'calculator-tools',
+    suite: 'calculator',
+    keywords: ['electricity', 'bill', 'estimator', 'lesco', 'wapda', 'nepra', 'kelectric', 'slab', 'pakistan', 'بجلی', 'بل'],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    faqs: [
+      {
+        question: 'Are the electricity bill results official exact amounts?',
+        answer: 'No. Results are estimates based on prefilled typical residential slab rates. Official bills may include updated NEPRA tariffs, fixed charges, quarterly adjustments, TV fees, and extra taxes—always verify with your latest bill or NEPRA.',
+      },
+      {
+        question: 'Can I update the slab rates if tariffs change?',
+        answer: 'Yes. Open the "Advanced / Edit rates" panel above the results to customize any Protected or Unprotected slab rate per unit, or reset to defaults anytime.',
+      },
+      {
+        question: 'What is the difference between Protected and Unprotected categories?',
+        answer: 'Protected domestic consumers generally use up to 200 kWh/month consistently and qualify for lower slab rates, while Unprotected consumers pay higher progressive slab rates across units consumed.',
+      },
+    ],
+  },
 
   // =========================================================================
   // 6. UNIT CONVERSION (9 dedicated quick converters)

@@ -483,7 +483,7 @@ function prerenderDist(): {
     count += 1;
   }
 
-  // 3. All tool pages (144 primary + 4 aliases pointing canonical to primary)
+  // 3. All tool pages (146 primary + 4 aliases pointing canonical to primary)
   for (const tool of TOOLS) {
     const seo = buildToolSeo(tool);
     const content = buildToolSeoContent(tool);

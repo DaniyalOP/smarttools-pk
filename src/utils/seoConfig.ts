@@ -7,7 +7,7 @@ export const SITE_NAME = 'SmartTools PK';
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-export const OG_IMAGE_ALT = 'SmartTools PK – 144 Free Online Tools in One Place';
+export const OG_IMAGE_ALT = 'SmartTools PK – 146 Free Online Tools in One Place';
 
 export interface RouteSeoData {
   title: string;
@@ -315,9 +315,9 @@ export function buildCategorySeo(category: CategoryDefinition, toolCount?: numbe
 
 export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
   '/': {
-    title: 'SmartTools PK – 144 Free Online Tools & Web Utilities',
+    title: 'SmartTools PK – 146 Free Online Tools & Web Utilities',
     description:
-      'Use 144 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning. Fast, private, browser-based utilities.',
+      'Use 146 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning. Fast, private, browser-based utilities.',
     canonicalPath: '/',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -328,14 +328,14 @@ export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
       applicationCategory: 'UtilitiesApplication',
       operatingSystem: 'All',
       description:
-        'Use 144 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning directly in your browser.',
+        'Use 146 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning directly in your browser.',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     },
   },
   '/all-tools': {
-    title: 'All 144 Free Online Tools Directory | SmartTools PK',
+    title: 'All 146 Free Online Tools Directory | SmartTools PK',
     description:
-      'Browse and search all 144 free browser-based tools across 14 categories including Image, PDF, Text, Developer, Calculator, SEO, Audio, Video, and AI.',
+      'Browse and search all 146 free browser-based tools across 14 categories including Image, PDF, Text, Developer, Calculator, SEO, Audio, Video, and AI.',
     canonicalPath: '/all-tools',
   },
   '/categories': {
@@ -347,7 +347,7 @@ export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
   '/about': {
     title: 'About SmartTools PK – Fast Private Online Utilities',
     description:
-      'Learn how SmartTools PK delivers 144 free browser-based online utilities with privacy-first local processing, clear limits, and zero hidden uploads.',
+      'Learn how SmartTools PK delivers 146 free browser-based online utilities with privacy-first local processing, clear limits, and zero hidden uploads.',
     canonicalPath: '/about',
   },
   '/contact': {
@@ -390,7 +390,7 @@ export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
   '/404': {
     title: 'Page Not Found – Error 404 Message | SmartTools PK',
     description:
-      'Sorry, the page or tool you requested could not be found on SmartTools PK. Search our directory or return home to explore 144 free online tools.',
+      'Sorry, the page or tool you requested could not be found on SmartTools PK. Search our directory or return home to explore 146 free online tools.',
     canonicalPath: '/404',
     noindex: true,
   },

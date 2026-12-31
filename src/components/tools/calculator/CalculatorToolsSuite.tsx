@@ -354,6 +354,386 @@ function TimeCalcTool() {
   );
 }
 
+// 7. Bike & Car Fuel Average Calculator (100% local)
+function FuelAverageCalcTool() {
+  const [distance, setDistance] = useState('250');
+  const [fuelUsed, setFuelUsed] = useState('5');
+  const [fuelPrice, setFuelPrice] = useState('270');
+
+  const dist = Number(distance);
+  const liters = Number(fuelUsed);
+  const price = fuelPrice.trim() === '' ? null : Number(fuelPrice);
+
+  const validBasic = Number.isFinite(dist) && Number.isFinite(liters) && dist > 0 && liters > 0;
+  const avgKmPerL = validBasic ? dist / liters : null;
+  const litersPer100Km = validBasic ? (liters / dist) * 100 : null;
+  const hasPrice = price !== null && Number.isFinite(price) && price > 0;
+  const totalCost = validBasic && hasPrice ? liters * (price as number) : null;
+  const costPerKm = validBasic && hasPrice && avgKmPerL ? (price as number) / avgKmPerL : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Distance Traveled (km)
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={distance}
+            onChange={(e) => setDistance(e.target.value)}
+            placeholder="e.g. 250"
+            className={inputCls}
+          />
+        </label>
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Fuel Used (liters)
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={fuelUsed}
+            onChange={(e) => setFuelUsed(e.target.value)}
+            placeholder="e.g. 5"
+            className={inputCls}
+          />
+        </label>
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Fuel Price / Liter (PKR, optional)
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={fuelPrice}
+            onChange={(e) => setFuelPrice(e.target.value)}
+            placeholder="e.g. 270"
+            className={inputCls}
+          />
+        </label>
+      </div>
+
+      {!validBasic ? (
+        <StatusBanner variant="warning">
+          Enter a positive distance (km) and fuel used (liters) to calculate your average.
+        </StatusBanner>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+            <p className="text-xs text-emerald-700 dark:text-emerald-300">Fuel Average</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+              {avgKmPerL!.toFixed(2)} <span className="text-sm font-medium text-slate-500">km/l</span>
+            </p>
+          </div>
+          <div className="rounded-xl border border-blue-500/40 bg-blue-500/10 p-4">
+            <p className="text-xs text-blue-700 dark:text-blue-300">Cost per km</p>
+            <p className="mt-1 text-2xl font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+              {costPerKm !== null ? `Rs. ${costPerKm.toFixed(2)}` : '—'}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] p-4">
+            <p className="text-xs text-slate-500">Total Trip Cost</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+              {totalCost !== null
+                ? `Rs. ${totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+                : '—'}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] p-4">
+            <p className="text-xs text-slate-500">Consumption</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+              {litersPer100Km!.toFixed(2)} <span className="text-sm font-medium text-slate-500">L/100km</span>
+            </p>
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Tip: Fill your tank, reset the trip meter, ride or drive normally, refill to full again, and enter the exact kilometers driven and liters refilled for the most accurate bike or car average.
+      </p>
+    </div>
+  );
+}
+
+// 8. Pakistan Electricity Bill Estimator (100% local, editable slabs)
+interface TariffSlab {
+  label: string;
+  limit: number | null; // null = unlimited top slab
+  rate: number;
+}
+
+const DEFAULT_PROTECTED_SLABS: TariffSlab[] = [
+  { label: '1 – 50 units (Lifeline)', limit: 50, rate: 3.95 },
+  { label: '51 – 100 units', limit: 50, rate: 7.74 },
+  { label: '101 – 200 units', limit: 100, rate: 10.06 },
+  { label: 'Above 200 units', limit: null, rate: 27.15 },
+];
+
+const DEFAULT_UNPROTECTED_SLABS: TariffSlab[] = [
+  { label: '1 – 100 units', limit: 100, rate: 16.48 },
+  { label: '101 – 200 units', limit: 100, rate: 22.95 },
+  { label: '201 – 300 units', limit: 100, rate: 27.14 },
+  { label: '301 – 400 units', limit: 100, rate: 32.03 },
+  { label: '401 – 500 units', limit: 100, rate: 35.24 },
+  { label: '501 – 600 units', limit: 100, rate: 36.66 },
+  { label: '601 – 700 units', limit: 100, rate: 37.8 },
+  { label: 'Above 700 units', limit: null, rate: 42.72 },
+];
+
+function ElectricityBillCalcTool() {
+  const [unitsInput, setUnitsInput] = useState('240');
+  const [connType, setConnType] = useState<'protected' | 'unprotected'>('unprotected');
+  const [gstInput, setGstInput] = useState('18');
+  const [fpaInput, setFpaInput] = useState('0');
+  const [showRates, setShowRates] = useState(false);
+  const [protectedSlabs, setProtectedSlabs] = useState<TariffSlab[]>(DEFAULT_PROTECTED_SLABS);
+  const [unprotectedSlabs, setUnprotectedSlabs] = useState<TariffSlab[]>(DEFAULT_UNPROTECTED_SLABS);
+
+  const units = Math.max(0, Math.floor(Number(unitsInput) || 0));
+  const gstPct = Math.max(0, Number(gstInput) || 0);
+  const fpaPerUnit = Number(fpaInput) || 0;
+  const activeSlabs = connType === 'protected' ? protectedSlabs : unprotectedSlabs;
+
+  const breakdown = useMemo(() => {
+    let remaining = units;
+    const rows: { label: string; units: number; rate: number; amount: number }[] = [];
+    for (const slab of activeSlabs) {
+      if (remaining <= 0) break;
+      const take = slab.limit === null ? remaining : Math.min(remaining, slab.limit);
+      const rate = Math.max(0, Number(slab.rate) || 0);
+      rows.push({
+        label: slab.label,
+        units: take,
+        rate,
+        amount: take * rate,
+      });
+      remaining -= take;
+    }
+    const energyCharges = rows.reduce((sum, r) => sum + r.amount, 0);
+    const fpaAmount = units * fpaPerUnit;
+    const subtotal = Math.max(0, energyCharges + fpaAmount);
+    const gstAmount = (subtotal * gstPct) / 100;
+    const totalEstimated = subtotal + gstAmount;
+    const avgRate = units > 0 ? totalEstimated / units : 0;
+    return { rows, energyCharges, fpaAmount, gstAmount, totalEstimated, avgRate };
+  }, [activeSlabs, units, gstPct, fpaPerUnit]);
+
+  const updateRate = (index: number, raw: string) => {
+    const val = Math.max(0, Number(raw) || 0);
+    if (connType === 'protected') {
+      setProtectedSlabs((prev) => prev.map((s, i) => (i === index ? { ...s, rate: val } : s)));
+    } else {
+      setUnprotectedSlabs((prev) => prev.map((s, i) => (i === index ? { ...s, rate: val } : s)));
+    }
+  };
+
+  const resetRates = () => {
+    if (connType === 'protected') {
+      setProtectedSlabs(DEFAULT_PROTECTED_SLABS);
+    } else {
+      setUnprotectedSlabs(DEFAULT_UNPROTECTED_SLABS);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <StatusBanner variant="warning" title="Estimate Only — Verify With Official Bill / NEPRA">
+        Results are approximate ESTIMATES based on typical editable residential slabs. Official electricity tariffs, fixed charges, surcharges, TV fee, taxes, and Fuel Price Adjustment (FPA) change regularly—always check your latest electricity bill or NEPRA notification.
+      </StatusBanner>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Units Consumed (kWh)
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={unitsInput}
+            onChange={(e) => setUnitsInput(e.target.value)}
+            placeholder="e.g. 240"
+            className={inputCls}
+          />
+        </label>
+
+        <div className="space-y-1">
+          <span className="block text-xs font-medium text-slate-600 dark:text-slate-300">Connection Type</span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setConnType('protected')}
+              className={`h-10 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                connType === 'protected'
+                  ? 'bg-blue-600 text-white'
+                  : 'border border-slate-200 dark:border-[#1B263B] text-slate-700 dark:text-slate-200 hover:border-blue-500/60'
+              }`}
+            >
+              Protected
+            </button>
+            <button
+              type="button"
+              onClick={() => setConnType('unprotected')}
+              className={`h-10 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                connType === 'unprotected'
+                  ? 'bg-blue-600 text-white'
+                  : 'border border-slate-200 dark:border-[#1B263B] text-slate-700 dark:text-slate-200 hover:border-blue-500/60'
+              }`}
+            >
+              Unprotected
+            </button>
+          </div>
+        </div>
+
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Optional GST (%)
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={gstInput}
+            onChange={(e) => setGstInput(e.target.value)}
+            placeholder="18"
+            className={inputCls}
+          />
+        </label>
+
+        <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Fuel Price Adj. (PKR/unit)
+          <input
+            type="number"
+            step="any"
+            value={fpaInput}
+            onChange={(e) => setFpaInput(e.target.value)}
+            placeholder="0"
+            className={inputCls}
+          />
+        </label>
+      </div>
+
+      {connType === 'protected' && units > 200 && (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          Note: Using more than 200 kWh in a month typically moves a domestic meter out of the Protected category under Pakistan DISCO rules. Try switching to Unprotected for a closer estimate.
+        </p>
+      )}
+
+      {/* Editable Slab Rates Panel */}
+      <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/70 dark:bg-[#0A101D]/70 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowRates((prev) => !prev)}
+            className="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+          >
+            {showRates ? 'Hide' : 'Advanced / Edit rates'} ({connType === 'protected' ? 'Protected' : 'Unprotected'} slabs)
+          </button>
+          {showRates && (
+            <button
+              type="button"
+              onClick={resetRates}
+              className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              Reset default slabs
+            </button>
+          )}
+        </div>
+
+        {showRates && (
+          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {activeSlabs.map((slab, idx) => (
+              <label key={slab.label} className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <span className="block truncate">{slab.label}</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={slab.rate}
+                  onChange={(e) => updateRate(idx, e.target.value)}
+                  className={inputCls}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Summary Estimate Cards */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-blue-500/40 bg-blue-500/10 p-4">
+          <p className="text-xs text-blue-700 dark:text-blue-300">Estimated Total Bill</p>
+          <p className="mt-1 text-2xl font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+            Rs. {breakdown.totalEstimated.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            ~Rs. {breakdown.avgRate.toFixed(2)} / unit avg
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] p-4">
+          <p className="text-xs text-slate-500">Energy Charges</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white tabular-nums">
+            Rs. {breakdown.energyCharges.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] p-4">
+          <p className="text-xs text-slate-500">Fuel Price Adj. (FPA)</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white tabular-nums">
+            Rs. {breakdown.fpaAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] p-4">
+          <p className="text-xs text-slate-500">GST Estimate ({gstPct}%)</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white tabular-nums">
+            Rs. {breakdown.gstAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </p>
+        </div>
+      </div>
+
+      {/* Slab-by-Slab Breakdown Table */}
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#1B263B]">
+        <table className="w-full min-w-[420px] text-left text-xs sm:text-sm">
+          <thead className="bg-slate-50 dark:bg-[#0A101D] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-[#1B263B]">
+            <tr>
+              <th className="px-3.5 py-2.5 font-semibold">Slab Range</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Units (kWh)</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Rate (PKR)</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Subtotal (PKR)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-[#1B263B]">
+            {breakdown.rows.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-3.5 py-4 text-center text-slate-500">
+                  Enter units consumed above 0 to view the slab-by-slab breakdown.
+                </td>
+              </tr>
+            ) : (
+              breakdown.rows.map((row) => (
+                <tr key={row.label} className="text-slate-700 dark:text-slate-200">
+                  <td className="px-3.5 py-2.5">{row.label}</td>
+                  <td className="px-3.5 py-2.5 text-right tabular-nums">{row.units}</td>
+                  <td className="px-3.5 py-2.5 text-right tabular-nums">{row.rate.toFixed(2)}</td>
+                  <td className="px-3.5 py-2.5 text-right font-medium tabular-nums">
+                    {row.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+          {breakdown.rows.length > 0 && (
+            <tfoot className="bg-slate-50/80 dark:bg-[#0A101D]/80 font-semibold text-slate-900 dark:text-white border-t border-slate-200 dark:border-[#1B263B]">
+              <tr>
+                <td className="px-3.5 py-2.5">Estimated Energy Subtotal</td>
+                <td className="px-3.5 py-2.5 text-right tabular-nums">{units}</td>
+                <td className="px-3.5 py-2.5 text-right">—</td>
+                <td className="px-3.5 py-2.5 text-right tabular-nums">
+                  {breakdown.energyCharges.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function CalculatorToolsSuite({ slug }: { slug: string }) {
   switch (slug) {
     case 'basic-calculator':
@@ -372,6 +752,10 @@ export default function CalculatorToolsSuite({ slug }: { slug: string }) {
       return <DateDiffTool />;
     case 'time-calculator':
       return <TimeCalcTool />;
+    case 'fuel-average-calculator':
+      return <FuelAverageCalcTool />;
+    case 'electricity-bill-calculator':
+      return <ElectricityBillCalcTool />;
     default:
       return <CalculatorPadTool scientific={false} />;
   }
