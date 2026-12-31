@@ -399,42 +399,53 @@ app.post('/api/ai/shadow-remover', async (req: Request, res: Response) => {
         : `Analyze only the shadow brightness inside the user-selected mask (second image if provided) and recommend natural lift strength (10-95), feather softness (5-45), and warmth balance (-20 to 20) to match surrounding lit surfaces. Return an empty regions array unless strong shadow borders exist.`,
     });
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: inputBlocks,
-      system_instruction:
-        'You are a photography lighting analyst. Return concise JSON describing cast shadow bounding boxes and safe illumination lifting parameters without altering natural skin or object textures.',
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            regions: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  x: { type: 'number' },
-                  y: { type: 'number' },
-                  w: { type: 'number' },
-                  h: { type: 'number' },
-                  intensity: { type: 'number' },
-                  hardness: { type: 'string' },
-                },
-                required: ['x', 'y', 'w', 'h', 'intensity'],
-              },
-            },
-            recommendedLift: { type: 'number' },
-            recommendedFeather: { type: 'number' },
-            warmthShift: { type: 'number' },
-            summary: { type: 'string' },
-          },
-          required: ['regions', 'recommendedLift', 'recommendedFeather', 'warmthShift', 'summary'],
-        },
-      },
-      store: false,
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('UPSTREAM_TIMEOUT')), 14_000);
+      t.unref();
     });
+
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: inputBlocks,
+        system_instruction:
+          'You are a photography lighting analyst. Return concise JSON describing cast shadow bounding boxes and safe illumination lifting parameters without altering natural skin or object textures.',
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              regions: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    x: { type: 'number' },
+                    y: { type: 'number' },
+                    w: { type: 'number' },
+                    h: { type: 'number' },
+                    intensity: { type: 'number' },
+                    hardness: { type: 'string' },
+                  },
+                  required: ['x', 'y', 'w', 'h', 'intensity'],
+                },
+              },
+              recommendedLift: { type: 'number' },
+              recommendedFeather: { type: 'number' },
+              warmthShift: { type: 'number' },
+              summary: { type: 'string' },
+            },
+            required: ['regions', 'recommendedLift', 'recommendedFeather', 'warmthShift', 'summary'],
+          },
+        },
+        store: false,
+      }),
+      timeoutPromise,
+    ]);
 
     let parsed: {
       regions?: Array<{ x: number; y: number; w: number; h: number; intensity: number; hardness?: string }>;
