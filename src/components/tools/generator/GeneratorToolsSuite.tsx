@@ -179,7 +179,7 @@ function UuidGeneratorTool() {
 
 // 4. QR Code Generator
 function QrCodeGeneratorTool() {
-  const [text, setText] = useState('https://smarttoolspk.example');
+  const [text, setText] = useState('https://smarttools-pk-n1a7.vercel.app');
   const [size, setSize] = useState(320);
   const [fg, setFg] = useState('#0F172A');
   const [bg, setBg] = useState('#FFFFFF');

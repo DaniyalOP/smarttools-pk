@@ -24,6 +24,7 @@ import { useProgress } from '../context/ProgressContext';
 import { getToolBySlug } from '../data/tools';
 import { formatBytes } from '../utils/format';
 import { applySeo } from '../utils/seo';
+import { buildToolSeo } from '../utils/seoConfig';
 import { NotFoundPage } from './NotFoundPage';
 
 type DataFormat = 'csv' | 'tsv' | 'json';
@@ -1265,20 +1266,7 @@ export function SmartDataCleaner() {
 
   useEffect(() => {
     if (!tool) return;
-    applySeo({
-      title: tool.metaTitle,
-      description: tool.metaDescription,
-      canonicalPath: '/tools/smart-data-cleaner',
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
-        name: tool.name,
-        applicationCategory: 'UtilitiesApplication',
-        operatingSystem: 'All',
-        description: tool.metaDescription,
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      },
-    });
+    applySeo(buildToolSeo(tool));
   }, [tool]);
 
   if (!tool) return <NotFoundPage />;

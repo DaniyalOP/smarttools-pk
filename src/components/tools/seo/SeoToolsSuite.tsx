@@ -20,7 +20,7 @@ const STOP_WORDS = new Set([
 function MetaAndOgTool({ mode }: { mode: 'meta' | 'og' }) {
   const [title, setTitle] = useState('SmartTools PK – Free Online Utilities');
   const [description, setDescription] = useState('Convert images, edit PDFs, format JSON, calculate GST, and optimize SEO right inside your browser.');
-  const [url, setUrl] = useState('https://smarttoolspk.example');
+  const [url, setUrl] = useState('https://smarttools-pk-n1a7.vercel.app');
   const [image, setImage] = useState('');
   const [author, setAuthor] = useState('SmartTools PK');
   const [robots, setRobots] = useState('index, follow');
@@ -153,7 +153,7 @@ function MetaDescGenTool() {
 function RobotsTxtTool() {
   const [allowAll, setAllowAll] = useState(true);
   const [disallow, setDisallow] = useState('/admin/\n/private/');
-  const [sitemap, setSitemap] = useState('https://smarttoolspk.example/sitemap.xml');
+  const [sitemap, setSitemap] = useState('https://smarttools-pk-n1a7.vercel.app/sitemap.xml');
 
   const content = [
     'User-agent: *',

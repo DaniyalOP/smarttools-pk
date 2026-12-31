@@ -6,14 +6,11 @@ import { CATEGORIES } from '../data/categories';
 import { getToolsByCategory } from '../data/tools';
 import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function CategoriesPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Tool Categories – 12 Utility Suites | SmartTools PK',
-      description: 'Browse all 12 tool categories on SmartTools PK: Image, PDF, Text, Developer, Calculator, Unit, Color, Generator, SEO, Audio, Video, and File tools.',
-      canonicalPath: '/categories',
-    });
+    applySeo(STATIC_PAGE_SEO['/categories']);
   }, []);
 
   return (

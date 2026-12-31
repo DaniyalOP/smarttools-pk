@@ -3,16 +3,13 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getPrimaryUniqueTools } from '../data/tools';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function AboutPage() {
   const count = getPrimaryUniqueTools().length;
 
   useEffect(() => {
-    applySeo({
-      title: 'About SmartTools PK – Privacy-First Online Utilities',
-      description: 'Learn how SmartTools PK delivers free browser-based utilities with honest limitations and zero hidden file uploads.',
-      canonicalPath: '/about',
-    });
+    applySeo(STATIC_PAGE_SEO['/about']);
   }, []);
 
   return (

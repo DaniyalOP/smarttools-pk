@@ -26,6 +26,7 @@ import { getPrimaryUniqueTools } from '../data/tools';
 import type { ToolDefinition } from '../types/tool';
 import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   TOOL_CONFIG_CONSTRAINTS,
@@ -78,11 +79,7 @@ export function AdminPage() {
   const allTools = useMemo(() => getPrimaryUniqueTools(), []);
 
   useEffect(() => {
-    applySeo({
-      title: 'Admin Dashboard | SmartTools PK',
-      description: 'Secure admin control panel for managing tools, quick guides, and site settings.',
-      canonicalPath: '/admin',
-    });
+    applySeo(STATIC_PAGE_SEO['/admin']);
   }, []);
 
   useEffect(() => {

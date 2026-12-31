@@ -32,6 +32,7 @@ import {
 import { usePlatform } from '../context/PlatformContext';
 import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 type ShowcaseGroup = 'all' | 'docs' | 'money' | 'media';
 
@@ -227,22 +228,7 @@ export function HomePage() {
   const filteredShowcase = group === 'all' ? visiblePowerhouse : visiblePowerhouse.filter((t) => t.group === group);
 
   useEffect(() => {
-    applySeo({
-      title: 'SmartTools PK – Free Everyday Pro Tools & Online Utilities',
-      description:
-        'Create invoices, CVs, passport photo sheets, transparent signatures, calculate salary tax & Zakat, convert images & PDFs, and use 10,000+ word Urdu/English TTS free.',
-      canonicalPath: '/',
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'WebApplication',
-        name: 'SmartTools PK',
-        applicationCategory: 'UtilitiesApplication',
-        operatingSystem: 'All',
-        description:
-          'Free, privacy-first online tools for invoices, CVs, passport photos, signatures, tax, Zakat, images, PDFs, code, SEO, audio, and files.',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      },
-    });
+    applySeo(STATIC_PAGE_SEO['/']);
   }, []);
 
   return (

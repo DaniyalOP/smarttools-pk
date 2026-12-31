@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 const inputCls =
   'h-11 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none';
@@ -14,11 +15,7 @@ export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    applySeo({
-      title: 'Contact Us – Feedback & Tool Requests | SmartTools PK',
-      description: 'Reach out to SmartTools PK with bug reports, feature ideas, or tool requests.',
-      canonicalPath: '/contact',
-    });
+    applySeo(STATIC_PAGE_SEO['/contact']);
   }, []);
 
   const handleSubmit = (e: FormEvent) => {

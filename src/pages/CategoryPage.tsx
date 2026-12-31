@@ -8,6 +8,7 @@ import { getCategoryBySlug } from '../data/categories';
 import { getToolsByCategory } from '../data/tools';
 import { getCategoryVisual } from '../utils/categoryTheme';
 import { applySeo } from '../utils/seo';
+import { buildCategorySeo } from '../utils/seoConfig';
 import { NotFoundPage } from './NotFoundPage';
 
 export function CategoryPage() {
@@ -20,13 +21,9 @@ export function CategoryPage() {
 
   useEffect(() => {
     if (category) {
-      applySeo({
-        title: `${category.name} – Free Online Utilities | SmartTools PK`,
-        description: category.metaDescription,
-        canonicalPath: `/category/${category.slug}`,
-      });
+      applySeo(buildCategorySeo(category, tools.length));
     }
-  }, [category]);
+  }, [category, tools.length]);
 
   if (!category) return <NotFoundPage />;
   const visual = getCategoryVisual(category.slug);

@@ -615,9 +615,31 @@ async function start() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const fsModule = await import('fs');
+
+    // Serve static assets and clean-URL pre-rendered route directories (dist/<route>/index.html)
+    app.use(express.static(distDir, { extensions: ['html'] }));
+
+    // Fallback for any unmatched route: check dist/<path>/index.html, otherwise real HTTP 404
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API endpoint not found.' });
+        return;
+      }
+
+      const safeRel = req.path.replace(/^\/+|\/+$/g, '');
+      const candidate = safeRel ? path.resolve(distDir, safeRel, 'index.html') : path.join(distDir, 'index.html');
+      if (candidate.startsWith(distDir) && fsModule.existsSync(candidate)) {
+        res.status(200).sendFile(candidate);
+        return;
+      }
+
+      const notFoundHtml = path.join(distDir, '404.html');
+      if (fsModule.existsSync(notFoundHtml)) {
+        res.status(404).sendFile(notFoundHtml);
+        return;
+      }
+      res.status(404).sendFile(path.join(distDir, 'index.html'));
     });
   }
 

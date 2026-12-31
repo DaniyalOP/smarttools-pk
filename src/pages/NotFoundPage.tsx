@@ -2,13 +2,11 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ToolSearchBar } from '../components/ui/ToolSearchBar';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function NotFoundPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Page Not Found (404) | SmartTools PK',
-      description: 'The requested page could not be found. Search SmartTools PK to find the utility you need.',
-    });
+    applySeo(STATIC_PAGE_SEO['/404']);
   }, []);
 
   return (

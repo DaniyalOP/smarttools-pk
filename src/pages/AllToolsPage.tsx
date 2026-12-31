@@ -6,6 +6,7 @@ import { CATEGORIES } from '../data/categories';
 import { getPrimaryUniqueTools, searchTools } from '../data/tools';
 import type { CategorySlug } from '../types/tool';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function AllToolsPage() {
   const { isToolVisible } = usePlatform();
@@ -13,11 +14,7 @@ export function AllToolsPage() {
   const [selectedCategory, setSelectedCategory] = useState<CategorySlug | 'all'>('all');
 
   useEffect(() => {
-    applySeo({
-      title: 'All Online Tools – Complete Directory | SmartTools PK',
-      description: 'Browse and filter every free browser-based utility on SmartTools PK across 12 categories.',
-      canonicalPath: '/all-tools',
-    });
+    applySeo(STATIC_PAGE_SEO['/all-tools']);
   }, []);
 
   const allCount = useMemo(

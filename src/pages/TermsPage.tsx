@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function TermsPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Terms of Service | SmartTools PK',
-      description: 'Terms and acceptable use conditions for using the free online utilities on SmartTools PK.',
-      canonicalPath: '/terms',
-    });
+    applySeo(STATIC_PAGE_SEO['/terms']);
   }, []);
 
   return (

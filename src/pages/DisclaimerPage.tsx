@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function DisclaimerPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Disclaimer | SmartTools PK',
-      description: 'Accuracy and technical limitation disclaimers for calculators, converters, media, and inspection utilities.',
-      canonicalPath: '/disclaimer',
-    });
+    applySeo(STATIC_PAGE_SEO['/disclaimer']);
   }, []);
 
   return (

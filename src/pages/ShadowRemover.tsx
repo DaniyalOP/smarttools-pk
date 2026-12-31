@@ -24,6 +24,7 @@ import { useProgress } from '../context/ProgressContext';
 import { getToolBySlug } from '../data/tools';
 import { formatBytes } from '../utils/format';
 import { applySeo } from '../utils/seo';
+import { buildToolSeo } from '../utils/seoConfig';
 import { NotFoundPage } from './NotFoundPage';
 
 type RemovalMode = 'balanced' | 'hard' | 'document';
@@ -2225,20 +2226,7 @@ export function ShadowRemover() {
 
   useEffect(() => {
     if (!tool) return;
-    applySeo({
-      title: tool.metaTitle,
-      description: tool.metaDescription,
-      canonicalPath: '/tools/shadow-remover',
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
-        name: tool.name,
-        applicationCategory: 'MultimediaApplication',
-        operatingSystem: 'All',
-        description: tool.metaDescription,
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      },
-    });
+    applySeo(buildToolSeo(tool));
   }, [tool]);
 
   if (!tool) return <NotFoundPage />;

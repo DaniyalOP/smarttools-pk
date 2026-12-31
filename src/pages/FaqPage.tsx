@@ -2,14 +2,11 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { HOMEPAGE_FAQS } from '../data/faqs';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function FaqPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Frequently Asked Questions | SmartTools PK',
-      description: 'Answers to common questions about privacy, file limits, supported formats, and browser-based processing.',
-      canonicalPath: '/faq',
-    });
+    applySeo(STATIC_PAGE_SEO['/faq']);
   }, []);
 
   return (

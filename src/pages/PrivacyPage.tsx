@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { applySeo } from '../utils/seo';
+import { STATIC_PAGE_SEO } from '../utils/seoConfig';
 
 export function PrivacyPage() {
   useEffect(() => {
-    applySeo({
-      title: 'Privacy Policy | SmartTools PK',
-      description: 'How SmartTools PK protects your privacy through local browser processing and zero hidden file uploads.',
-      canonicalPath: '/privacy',
-    });
+    applySeo(STATIC_PAGE_SEO['/privacy']);
   }, []);
 
   return (
