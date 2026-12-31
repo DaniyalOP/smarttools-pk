@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getCategoryBySlug } from '../../data/categories';
 import type { ToolDefinition } from '../../types/tool';
 import { buildToolSeoContent, getRelatedToolsForTool } from '../../utils/toolContent';
+import { getToolUrduContent } from '../../utils/toolUrduContent';
 import { StatusBanner } from './StatusBanner';
 import { ToolCard } from './ToolCard';
 import { ToolTutorialSection } from './ToolTutorialSection';
@@ -11,6 +12,7 @@ import { ToolTutorialSection } from './ToolTutorialSection';
 export function ToolPageShell({ tool, children }: { tool: ToolDefinition; children: ReactNode }) {
   const category = getCategoryBySlug(tool.category);
   const seoContent = buildToolSeoContent(tool);
+  const urduContent = getToolUrduContent(tool.canonicalSlug || tool.slug);
   const related = getRelatedToolsForTool(tool, 4);
 
   return (
@@ -149,6 +151,70 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
           </div>
         </section>
       </article>
+
+      {/* Scoped Urdu Guidance Section (system fonts only, zero extra downloads) */}
+      {urduContent && (
+        <article
+          lang="ur"
+          dir="rtl"
+          className="mt-10 rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0D1424]/80 p-5 sm:p-7 text-right font-['Noto_Naskh_Arabic','Urdu_Typesetting','Segoe_UI',Tahoma,Arial,sans-serif]"
+        >
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-6 leading-relaxed">
+            {urduContent.heading}
+          </h2>
+
+          <div className="grid gap-8 lg:grid-cols-5">
+            <div className="lg:col-span-2 space-y-6">
+              <section>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2.5 leading-relaxed">
+                  {urduContent.whatIsHeading}
+                </h3>
+                <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-loose">
+                  {urduContent.whatIsParagraph}
+                </p>
+              </section>
+
+              <section>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-3 leading-relaxed">
+                  {urduContent.howToHeading}
+                </h3>
+                <ol className="space-y-3">
+                  {urduContent.steps.map((step, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-3 text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-loose"
+                    >
+                      <span className="mt-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </div>
+
+            <section className="lg:col-span-3">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4 leading-relaxed">
+                {urduContent.faqsHeading}
+              </h3>
+              <div className="divide-y divide-slate-200 dark:divide-[#1B263B] border-y border-slate-200 dark:border-[#1B263B]">
+                {urduContent.faqs.map((faq) => (
+                  <details key={faq.question} className="group py-3.5" open>
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
+                      <span>{faq.question}</span>
+                      <span className="text-slate-400 transition-transform group-open:rotate-45 text-lg leading-none">+</span>
+                    </summary>
+                    <p className="mt-2 text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-loose">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          </div>
+        </article>
+      )}
 
       {/* Related Tools */}
       {related.length > 0 && (

@@ -19,6 +19,7 @@ import {
   toAbsoluteUrl,
 } from '../src/utils/seoConfig';
 import { buildToolSeoContent, getRelatedToolsForTool } from '../src/utils/toolContent';
+import { getToolUrduContent } from '../src/utils/toolUrduContent';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -243,6 +244,7 @@ function renderCategoryBody(category: CategoryDefinition): string {
 function renderToolBody(tool: ToolDefinition): string {
   const category = getCategoryBySlug(tool.category);
   const content = buildToolSeoContent(tool);
+  const urduContent = getToolUrduContent(tool.canonicalSlug || tool.slug);
   const related = getRelatedToolsForTool(tool, 4);
 
   const stepsHtml = content.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('');
@@ -252,6 +254,30 @@ function renderToolBody(tool: ToolDefinition): string {
         `<div class="space-y-1"><h3 class="text-sm font-semibold">${escapeHtml(faq.question)}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(faq.answer)}</p></div>`,
     )
     .join('');
+
+  const urduHtml = urduContent
+    ? `<article lang="ur" dir="rtl" class="space-y-6 rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0D1424]/80 p-5 sm:p-7 text-right">
+      <h2 class="text-xl sm:text-2xl font-bold leading-relaxed">${escapeHtml(urduContent.heading)}</h2>
+      <section class="space-y-2">
+        <h3 class="text-lg font-bold leading-relaxed">${escapeHtml(urduContent.whatIsHeading)}</h3>
+        <p class="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-loose">${escapeHtml(urduContent.whatIsParagraph)}</p>
+      </section>
+      <section class="space-y-2">
+        <h3 class="text-lg font-bold leading-relaxed">${escapeHtml(urduContent.howToHeading)}</h3>
+        <ol class="list-decimal list-inside space-y-2 text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-loose">${urduContent.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+      </section>
+      <section class="space-y-4">
+        <h3 class="text-lg font-bold leading-relaxed">${escapeHtml(urduContent.faqsHeading)}</h3>
+        <div class="space-y-4">${urduContent.faqs
+          .map(
+            (faq) =>
+              `<div class="space-y-1"><h4 class="text-sm sm:text-[15px] font-semibold leading-relaxed">${escapeHtml(faq.question)}</h4><p class="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-loose">${escapeHtml(faq.answer)}</p></div>`,
+          )
+          .join('')}</div>
+      </section>
+    </article>`
+    : '';
+
   const relatedHtml = related
     .map(
       (t) =>
@@ -283,6 +309,7 @@ function renderToolBody(tool: ToolDefinition): string {
         <div class="space-y-4">${faqsHtml}</div>
       </section>
     </article>
+    ${urduHtml}
     <section class="space-y-3 border-t border-slate-200 dark:border-[#1B263B] pt-8">
       <h2 class="text-xl font-bold">Related Tools</h2>
       <ul class="grid gap-2 sm:grid-cols-2 text-sm text-slate-600 dark:text-slate-300">${relatedHtml}</ul>

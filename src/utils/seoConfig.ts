@@ -1,5 +1,6 @@
 import type { CategoryDefinition, ToolDefinition } from '../types/tool';
 import { buildToolSeoContent } from './toolContent';
+import { getToolUrduContent } from './toolUrduContent';
 
 export const SITE_URL = 'https://smarttools-pk-n1a7.vercel.app';
 export const SITE_NAME = 'SmartTools PK';
@@ -238,6 +239,8 @@ export function buildToolSeo(tool: ToolDefinition): RouteSeoData {
   const rawDesc = tool.metaDescription || tool.shortDescription || tool.description;
   const description = fitDescription(rawDesc, tool.name);
   const content = buildToolSeoContent(tool);
+  const urduContent = getToolUrduContent(canonicalSlug);
+  const allFaqs = urduContent ? [...content.faqs, ...urduContent.faqs] : content.faqs;
 
   // Combined Schema.org @graph with both SoftwareApplication and FAQPage
   const jsonLd: Record<string, unknown> = {
@@ -259,7 +262,7 @@ export function buildToolSeo(tool: ToolDefinition): RouteSeoData {
       },
       {
         '@type': 'FAQPage',
-        mainEntity: content.faqs.map((faq) => ({
+        mainEntity: allFaqs.map((faq) => ({
           '@type': 'Question',
           name: faq.question,
           acceptedAnswer: {
