@@ -3,11 +3,14 @@ import {
   Download,
   Eraser,
   Eye,
+  FileText,
   Paintbrush,
   Redo2,
   RefreshCw,
+  ScanSearch,
   ShieldCheck,
   Sparkles,
+  Sun,
   Trash2,
   Undo2,
   Upload,
@@ -22,6 +25,8 @@ import { getToolBySlug } from '../data/tools';
 import { formatBytes } from '../utils/format';
 import { applySeo } from '../utils/seo';
 import { NotFoundPage } from './NotFoundPage';
+
+type RemovalMode = 'balanced' | 'hard' | 'document';
 
 interface ShadowRegion {
   x: number; // 0..1000 normalized
@@ -50,7 +55,7 @@ const MAX_MB = 25;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_MASK_HISTORY = 20;
-const MAX_WORK_DIM = 1800;
+const MAX_WORK_DIM = 1600;
 
 function readConsent(): boolean {
   try {
@@ -64,7 +69,7 @@ function saveConsent(): void {
   try {
     window.localStorage.setItem(CONSENT_KEY, 'accepted');
   } catch {
-    // Ignore storage quota issues safely
+    // Ignore storage errors
   }
 }
 
@@ -72,9 +77,59 @@ function clampByte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / Math.max(1e-5, edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /**
- * Downscales an image strictly for API lighting analysis (keeps uploads fast
- * and avoids sending huge raw camera files while preserving user privacy).
+ * Separable O(W*H) moving-average box blur on a Float32Array plane.
+ * Used for smooth illumination-envelope estimation (Retinex shadow removal).
+ */
+function boxBlurFloat(src: Float32Array, w: number, h: number, radius: number): Float32Array {
+  const r = Math.max(1, Math.min(radius, Math.floor(Math.min(w, h) / 2)));
+  const temp = new Float32Array(w * h);
+  const dst = new Float32Array(w * h);
+  const inv = 1 / (2 * r + 1);
+
+  // Horizontal pass
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    let sum = src[row] * (r + 1);
+    for (let x = 1; x <= r; x += 1) {
+      sum += src[row + Math.min(w - 1, x)];
+    }
+    for (let x = 0; x < w; x += 1) {
+      temp[row + x] = sum * inv;
+      const outIdx = Math.max(0, x - r);
+      const inIdx = Math.min(w - 1, x + r + 1);
+      sum += src[row + inIdx] - src[row + outIdx];
+    }
+  }
+
+  // Vertical pass
+  for (let x = 0; x < w; x += 1) {
+    let sum = temp[x] * (r + 1);
+    for (let y = 1; y <= r; y += 1) {
+      sum += temp[Math.min(h - 1, y) * w + x];
+    }
+    for (let y = 0; y < h; y += 1) {
+      dst[y * w + x] = sum * inv;
+      const outIdx = Math.max(0, y - r) * w + x;
+      const inIdx = Math.min(h - 1, y + r + 1) * w + x;
+      sum += temp[inIdx] - temp[outIdx];
+    }
+  }
+
+  return dst;
+}
+
+/**
+ * Downscales an image strictly for API lighting analysis (fast upload, privacy-safe).
  */
 function buildAnalysisDataUrl(sourceCanvas: HTMLCanvasElement, mime: string): string {
   const maxDim = 1024;
@@ -107,7 +162,6 @@ function buildBinaryMaskPng(maskCanvas: HTMLCanvasElement, maxDim = 1024): strin
   const d = img.data;
   let anyPainted = false;
   for (let i = 0; i < d.length; i += 4) {
-    // Source mask strokes are painted opaque violet/magenta; non-black pixels become pure white
     const isPainted = d[i] > 20 || d[i + 2] > 20;
     const v = isPainted ? 255 : 0;
     if (v === 255) anyPainted = true;
@@ -129,102 +183,299 @@ function maskHasAnyPaint(maskCanvas: HTMLCanvasElement): boolean {
   if (!ctx) return false;
   const d = ctx.getImageData(0, 0, w, h).data;
   for (let i = 3; i < d.length; i += 16) {
-    if (d[i] > 10) return true;
+    if (d[i] > 12) return true;
   }
   return false;
 }
 
 /**
- * Applies smooth illumination-ratio / shadow-lift correction guided by the user's
- * painted mask and optional AI-detected shadow regions. Runs 100% in memory on Canvas.
+ * Computes a smooth local bright illumination envelope on a small grid
+ * so even huge cast shadows across a photo are accurately measured relative
+ * to surrounding sunlit surfaces.
+ */
+function buildIlluminationMap(
+  sd: Uint8ClampedArray,
+  w: number,
+  h: number,
+  gridSize: number,
+  useMaxEnvelope: boolean,
+): { rMap: Float32Array; gMap: Float32Array; bMap: Float32Array; lumMap: Float32Array; gw: number; gh: number } {
+  const scale = Math.min(1, gridSize / Math.max(w, h));
+  const gw = Math.max(8, Math.round(w * scale));
+  const gh = Math.max(8, Math.round(h * scale));
+
+  const small = document.createElement('canvas');
+  small.width = gw;
+  small.height = gh;
+  const sCtx = small.getContext('2d');
+  const tmpSrc = document.createElement('canvas');
+  tmpSrc.width = w;
+  tmpSrc.height = h;
+  const tCtx = tmpSrc.getContext('2d');
+  if (!sCtx || !tCtx) {
+    return {
+      rMap: new Float32Array(gw * gh).fill(210),
+      gMap: new Float32Array(gw * gh).fill(210),
+      bMap: new Float32Array(gw * gh).fill(210),
+      lumMap: new Float32Array(gw * gh).fill(210),
+      gw,
+      gh,
+    };
+  }
+  const srcImg = tCtx.createImageData(w, h);
+  srcImg.data.set(sd);
+  tCtx.putImageData(srcImg, 0, 0);
+  sCtx.drawImage(tmpSrc, 0, 0, gw, gh);
+  const gd = sCtx.getImageData(0, 0, gw, gh).data;
+
+  const rRaw = new Float32Array(gw * gh);
+  const gRaw = new Float32Array(gw * gh);
+  const bRaw = new Float32Array(gw * gh);
+  const lumRaw = new Float32Array(gw * gh);
+
+  for (let i = 0; i < gw * gh; i += 1) {
+    const p = i * 4;
+    rRaw[i] = gd[p];
+    gRaw[i] = gd[p + 1];
+    bRaw[i] = gd[p + 2];
+    lumRaw[i] = 0.2126 * gd[p] + 0.7152 * gd[p + 1] + 0.0722 * gd[p + 2];
+  }
+
+  if (useMaxEnvelope) {
+    // 2D local max dilation (captures true white paper / sunlit surface ignoring text & cast shadows)
+    const rad = Math.max(4, Math.round(Math.max(gw, gh) * 0.065));
+    const dTempR = new Float32Array(gw * gh);
+    const dTempG = new Float32Array(gw * gh);
+    const dTempB = new Float32Array(gw * gh);
+    const dTempL = new Float32Array(gw * gh);
+
+    for (let y = 0; y < gh; y += 1) {
+      const row = y * gw;
+      for (let x = 0; x < gw; x += 1) {
+        let bestL = -1;
+        let br = 0;
+        let bg = 0;
+        let bb = 0;
+        const x0 = Math.max(0, x - rad);
+        const x1 = Math.min(gw - 1, x + rad);
+        for (let k = x0; k <= x1; k += 2) {
+          const l = lumRaw[row + k];
+          if (l > bestL) {
+            bestL = l;
+            br = rRaw[row + k];
+            bg = gRaw[row + k];
+            bb = bRaw[row + k];
+          }
+        }
+        dTempR[row + x] = br;
+        dTempG[row + x] = bg;
+        dTempB[row + x] = bb;
+        dTempL[row + x] = bestL;
+      }
+    }
+
+    const rDil = new Float32Array(gw * gh);
+    const gDil = new Float32Array(gw * gh);
+    const bDil = new Float32Array(gw * gh);
+    const lDil = new Float32Array(gw * gh);
+
+    for (let x = 0; x < gw; x += 1) {
+      for (let y = 0; y < gh; y += 1) {
+        let bestL = -1;
+        let br = 0;
+        let bg = 0;
+        let bb = 0;
+        const y0 = Math.max(0, y - rad);
+        const y1 = Math.min(gh - 1, y + rad);
+        for (let k = y0; k <= y1; k += 2) {
+          const idx = k * gw + x;
+          const l = dTempL[idx];
+          if (l > bestL) {
+            bestL = l;
+            br = dTempR[idx];
+            bg = dTempG[idx];
+            bb = dTempB[idx];
+          }
+        }
+        const out = y * gw + x;
+        rDil[out] = br;
+        gDil[out] = bg;
+        bDil[out] = bb;
+        lDil[out] = bestL;
+      }
+    }
+
+    const blurR = Math.max(3, Math.round(rad * 0.75));
+    return {
+      rMap: boxBlurFloat(boxBlurFloat(rDil, gw, gh, blurR), gw, gh, blurR),
+      gMap: boxBlurFloat(boxBlurFloat(gDil, gw, gh, blurR), gw, gh, blurR),
+      bMap: boxBlurFloat(boxBlurFloat(bDil, gw, gh, blurR), gw, gh, blurR),
+      lumMap: boxBlurFloat(boxBlurFloat(lDil, gw, gh, blurR), gw, gh, blurR),
+      gw,
+      gh,
+    };
+  }
+
+  const blurR = Math.max(5, Math.round(Math.max(gw, gh) * 0.08));
+  return {
+    rMap: boxBlurFloat(boxBlurFloat(rRaw, gw, gh, blurR), gw, gh, blurR),
+    gMap: boxBlurFloat(boxBlurFloat(gRaw, gw, gh, blurR), gw, gh, blurR),
+    bMap: boxBlurFloat(boxBlurFloat(bRaw, gw, gh, blurR), gw, gh, blurR),
+    lumMap: boxBlurFloat(boxBlurFloat(lumRaw, gw, gh, blurR), gw, gh, blurR),
+    gw,
+    gh,
+  };
+}
+
+function sampleMapBilinear(map: Float32Array, gw: number, gh: number, u: number, v: number): number {
+  const fx = clamp(u * (gw - 1), 0, gw - 1.001);
+  const fy = clamp(v * (gh - 1), 0, gh - 1.001);
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const idx = y0 * gw + x0;
+  const top = map[idx] + (map[idx + 1] - map[idx]) * tx;
+  const bot = map[idx + gw] + (map[idx + gw + 1] - map[idx + gw]) * tx;
+  return top + (bot - top) * ty;
+}
+
+/**
+ * Automatic computer-vision shadow detector: compares each pixel against its
+ * local bright illumination envelope (plus slight cool blue-shift check) to
+ * visibly paint a clean editable magenta mask onto cast shadows!
+ */
+function paintAutoDetectedShadowMask(
+  sourceCanvas: HTMLCanvasElement,
+  maskCanvas: HTMLCanvasElement,
+  regions: ShadowRegion[],
+  sensitivityPct: number,
+): number {
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  const srcCtx = sourceCanvas.getContext('2d');
+  const mCtx = maskCanvas.getContext('2d');
+  if (!srcCtx || !mCtx) return 0;
+
+  maskCanvas.width = w;
+  maskCanvas.height = h;
+  const srcImg = srcCtx.getImageData(0, 0, w, h);
+  const sd = srcImg.data;
+
+  // Build local sunlit envelope
+  const env = buildIlluminationMap(sd, w, h, 180, true);
+  // Global 85th-percentile reference luminance
+  const hist = new Uint32Array(256);
+  let total = 0;
+  for (let i = 0; i < sd.length; i += 16) {
+    const l = Math.min(255, Math.round(0.2126 * sd[i] + 0.7152 * sd[i + 1] + 0.0722 * sd[i + 2]));
+    hist[l] += 1;
+    total += 1;
+  }
+  let acc = 0;
+  let globalLit = 200;
+  for (let l = 0; l < 256; l += 1) {
+    acc += hist[l];
+    if (acc >= total * 0.82) {
+      globalLit = Math.max(90, l);
+      break;
+    }
+  }
+
+  const sens = clamp(sensitivityPct / 100, 0.1, 0.95);
+  // Higher sensitivity catches lighter shadows (ratio closer to 0.92); lower catches only deep shadows
+  const ratioCutoff = 0.62 + sens * 0.28;
+
+  const outImg = mCtx.createImageData(w, h);
+  const od = outImg.data;
+  let paintedPixels = 0;
+
+  const hasRegions = regions.length > 0;
+
+  for (let y = 0; y < h; y += 1) {
+    const v = y / Math.max(1, h - 1);
+    for (let x = 0; x < w; x += 1) {
+      const u = x / Math.max(1, w - 1);
+      const p = (y * w + x) * 4;
+      const r = sd[p];
+      const g = sd[p + 1];
+      const b = sd[p + 2];
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+      // Ignore true pitch-black ink/pupils/clothing (unlikely to be removable cast shadows)
+      const isTooDarkObject = lum < 12;
+
+      const localLit = Math.max(sampleMapBilinear(env.lumMap, env.gw, env.gh, u, v), globalLit * 0.68);
+      const ratio = lum / Math.max(1, localLit);
+
+      // Shadows typically have slightly cooler blue-to-red ratio
+      const coolBonus = b > r + 4 ? 0.05 : 0;
+      let score = 0;
+      if (!isTooDarkObject && ratio + coolBonus < ratioCutoff) {
+        score = smoothstep(ratioCutoff, ratioCutoff - 0.28, ratio - coolBonus);
+      }
+
+      // Boost inside Gemini-detected shadow regions if provided
+      if (hasRegions) {
+        const px1000 = u * 1000;
+        const py1000 = v * 1000;
+        for (let k = 0; k < regions.length; k += 1) {
+          const rg = regions[k];
+          if (px1000 >= rg.x && px1000 <= rg.x + rg.w && py1000 >= rg.y && py1000 <= rg.y + rg.h) {
+            if (ratio < 0.94 && !isTooDarkObject) {
+              score = Math.max(score, Math.min(1, 0.55 + rg.intensity * 0.45));
+            }
+          }
+        }
+      }
+
+      if (score > 0.18) {
+        od[p] = 217;
+        od[p + 1] = 70;
+        od[p + 2] = 239;
+        od[p + 3] = Math.round(score * 235);
+        paintedPixels += 1;
+      }
+    }
+  }
+
+  mCtx.putImageData(outImg, 0, 0);
+  return Math.round((paintedPixels / (w * h)) * 100);
+}
+
+/**
+ * Robust channel median helper (ignores outlier white specular dots & dark ink).
+ */
+function medianFromSorted(arr: number[]): number {
+  if (arr.length === 0) return 0;
+  const mid = Math.floor(arr.length / 2);
+  return arr.length % 2 === 1 ? arr[mid] : (arr[mid - 1] + arr[mid]) * 0.5;
+}
+
+/**
+ * High-quality, physics-based shadow removal engine:
+ * - "document": True multi-scale illumination division (makes shadowed paper crisp white with sharp dark text)
+ * - "hard": Exact border-ring RGB ratio matching + blue-tint neutralization + strong edge blending
+ * - "balanced": Combines local sunlit envelope + border-ring RGB lift + contrast & texture preservation
  */
 function renderShadowLiftedCanvas(
   sourceCanvas: HTMLCanvasElement,
   maskCanvas: HTMLCanvasElement,
   regions: ShadowRegion[],
+  mode: RemovalMode,
   strengthPct: number,
   featherPx: number,
-  warmthShift: number,
+  colorMatchPct: number,
+  brightnessBoost: number,
   useRegions: boolean,
 ): HTMLCanvasElement {
   const w = sourceCanvas.width;
   const h = sourceCanvas.height;
-
-  // Build combined soft alpha mask (user brush + optional auto-detected shadow regions)
-  const rawMask = document.createElement('canvas');
-  rawMask.width = w;
-  rawMask.height = h;
-  const rawCtx = rawMask.getContext('2d');
-  if (!rawCtx) return sourceCanvas;
-
-  rawCtx.clearRect(0, 0, w, h);
-  if (maskHasAnyPaint(maskCanvas)) {
-    rawCtx.drawImage(maskCanvas, 0, 0, w, h);
-  }
-
-  if (useRegions && regions.length > 0) {
-    for (const r of regions) {
-      const rx = (r.x / 1000) * w;
-      const ry = (r.y / 1000) * h;
-      const rw = (r.w / 1000) * w;
-      const rh = (r.h / 1000) * h;
-      const cx = rx + rw / 2;
-      const cy = ry + rh / 2;
-      const radX = Math.max(8, rw * 0.56);
-      const radY = Math.max(8, rh * 0.56);
-      rawCtx.save();
-      rawCtx.translate(cx, cy);
-      rawCtx.scale(radX, radY);
-      const grad = rawCtx.createRadialGradient(0, 0, 0.25, 0, 0, 1);
-      const alpha = Math.max(0.35, Math.min(1, r.intensity));
-      grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
-      grad.addColorStop(0.75, `rgba(255,255,255,${alpha * 0.72})`);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      rawCtx.fillStyle = grad;
-      rawCtx.beginPath();
-      rawCtx.arc(0, 0, 1, 0, Math.PI * 2);
-      rawCtx.fill();
-      rawCtx.restore();
-    }
-  }
-
-  const softMask = document.createElement('canvas');
-  softMask.width = w;
-  softMask.height = h;
-  const softCtx = softMask.getContext('2d');
-  if (!softCtx) return sourceCanvas;
-  const blurScale = Math.max(2, Math.round((featherPx / 1000) * Math.max(w, h) * 1.4));
-  softCtx.filter = `blur(${Math.min(48, blurScale)}px)`;
-  softCtx.drawImage(rawMask, 0, 0);
-  softCtx.filter = 'none';
-
   const srcCtx = sourceCanvas.getContext('2d');
   if (!srcCtx) return sourceCanvas;
+
   const srcImg = srcCtx.getImageData(0, 0, w, h);
-  const maskData = softCtx.getImageData(0, 0, w, h).data;
   const sd = srcImg.data;
-
-  // Estimate bright lit reference luminance just outside the masked region (or 85th percentile)
-  let litLumSum = 0;
-  let litCount = 0;
-  let shadowLumSum = 0;
-  let shadowCount = 0;
-  for (let i = 0; i < sd.length; i += 16) {
-    const lum = 0.2126 * sd[i] + 0.7152 * sd[i + 1] + 0.0722 * sd[i + 2];
-    const m = maskData[i + 3] / 255;
-    if (m < 0.08 && lum > 25) {
-      litLumSum += lum;
-      litCount += 1;
-    } else if (m > 0.45) {
-      shadowLumSum += lum;
-      shadowCount += 1;
-    }
-  }
-
-  const avgLit = litCount > 30 ? litLumSum / litCount : 178;
-  const avgShadow = shadowCount > 20 ? shadowLumSum / shadowCount : avgLit * 0.55;
-  const ratio = avgShadow > 8 ? Math.min(2.6, Math.max(1.12, avgLit / avgShadow)) : 1.8;
-  const strength = Math.max(0.05, Math.min(1, strengthPct / 100));
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = w;
@@ -234,44 +485,274 @@ function renderShadowLiftedCanvas(
   const outImg = outCtx.createImageData(w, h);
   const od = outImg.data;
 
-  // Subtle ambient shadow warmth compensation (counteracts cool blue cast inside outdoor shadows)
-  const rBias = warmthShift * 0.65;
-  const bBias = -warmthShift * 0.55;
+  const strength = clamp(strengthPct / 100, 0, 1);
+  const colorMatch = clamp(colorMatchPct / 100, 0, 1);
+  const extraBright = brightnessBoost; // -20..+40
 
-  for (let i = 0; i < sd.length; i += 4) {
-    const a = sd[i + 3];
-    const m = maskData[i + 3] / 255;
-    if (m <= 0.004 || a === 0) {
-      od[i] = sd[i];
-      od[i + 1] = sd[i + 1];
-      od[i + 2] = sd[i + 2];
-      od[i + 3] = a;
-      continue;
+  // --- MODE 1: DOCUMENT / WHITE PAPER (Works across whole page OR masked zone) ---
+  if (mode === 'document') {
+    const hasMask = maskHasAnyPaint(maskCanvas);
+    const env = buildIlluminationMap(sd, w, h, 200, true);
+
+    let maskData: Uint8ClampedArray | null = null;
+    if (hasMask) {
+      const soft = document.createElement('canvas');
+      soft.width = w;
+      soft.height = h;
+      const sCtx = soft.getContext('2d');
+      if (sCtx) {
+        sCtx.filter = `blur(${Math.max(2, Math.round(featherPx * 0.8))}px)`;
+        sCtx.drawImage(maskCanvas, 0, 0, w, h);
+        sCtx.filter = 'none';
+        maskData = sCtx.getImageData(0, 0, w, h).data;
+      }
     }
 
+    for (let y = 0; y < h; y += 1) {
+      const v = y / Math.max(1, h - 1);
+      for (let x = 0; x < w; x += 1) {
+        const u = x / Math.max(1, w - 1);
+        const p = (y * w + x) * 4;
+        const r = sd[p];
+        const g = sd[p + 1];
+        const b = sd[p + 2];
+        const a = sd[p + 3];
+
+        const m = maskData ? maskData[p + 3] / 255 : 1;
+        if (m <= 0.005 || a === 0) {
+          od[p] = r;
+          od[p + 1] = g;
+          od[p + 2] = b;
+          od[p + 3] = a;
+          continue;
+        }
+
+        const er = Math.max(45, sampleMapBilinear(env.rMap, env.gw, env.gh, u, v));
+        const eg = Math.max(45, sampleMapBilinear(env.gMap, env.gw, env.gh, u, v));
+        const eb = Math.max(45, sampleMapBilinear(env.bMap, env.gw, env.gh, u, v));
+        const eLum = Math.max(45, sampleMapBilinear(env.lumMap, env.gw, env.gh, u, v));
+
+        // Divide by local illumination envelope -> background becomes crisp ~248 white, ink stays crisp black!
+        const dr = colorMatch > 0.2 ? (r / er) * 246 : (r / eLum) * 246;
+        const dg = colorMatch > 0.2 ? (g / eg) * 246 : (g / eLum) * 246;
+        const db = colorMatch > 0.2 ? (b / eb) * 246 : (b / eLum) * 246;
+
+        // Slight S-curve boost to push paper background solidly pure white while keeping text deep
+        const nr = Math.pow(clamp(dr / 255, 0, 1), 0.92) * 255 + extraBright * 0.7;
+        const ng = Math.pow(clamp(dg / 255, 0, 1), 0.92) * 255 + extraBright * 0.7;
+        const nb = Math.pow(clamp(db / 255, 0, 1), 0.92) * 255 + extraBright * 0.7;
+
+        const blend = m * strength;
+        od[p] = clampByte(r + (nr - r) * blend);
+        od[p + 1] = clampByte(g + (ng - g) * blend);
+        od[p + 2] = clampByte(b + (nb - b) * blend);
+        od[p + 3] = a;
+      }
+    }
+
+    outCtx.putImageData(outImg, 0, 0);
+    return outCanvas;
+  }
+
+  // --- MODES 2 & 3: BALANCED / HARD SHADOW (Border-Ring RGB Match + Local Envelope) ---
+  const rawMask = document.createElement('canvas');
+  rawMask.width = w;
+  rawMask.height = h;
+  const rawCtx = rawMask.getContext('2d');
+  if (!rawCtx) return sourceCanvas;
+
+  const userPainted = maskHasAnyPaint(maskCanvas);
+  rawCtx.clearRect(0, 0, w, h);
+  if (userPainted) {
+    rawCtx.drawImage(maskCanvas, 0, 0, w, h);
+  }
+
+  // If using Gemini regions without overriding painted pixels
+  if (useRegions && regions.length > 0 && !userPainted) {
+    for (const rg of regions) {
+      const rx = (rg.x / 1000) * w;
+      const ry = (rg.y / 1000) * h;
+      const rw = (rg.w / 1000) * w;
+      const rh = (rg.h / 1000) * h;
+      rawCtx.save();
+      rawCtx.translate(rx + rw / 2, ry + rh / 2);
+      rawCtx.scale(Math.max(8, rw * 0.56), Math.max(8, rh * 0.56));
+      const grad = rawCtx.createRadialGradient(0, 0, 0.35, 0, 0, 1);
+      grad.addColorStop(0, `rgba(255,255,255,${clamp(rg.intensity, 0.65, 1)})`);
+      grad.addColorStop(0.8, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      rawCtx.fillStyle = grad;
+      rawCtx.beginPath();
+      rawCtx.arc(0, 0, 1, 0, Math.PI * 2);
+      rawCtx.fill();
+      rawCtx.restore();
+    }
+  }
+
+  // Softened mask for seamless blending (hard mode uses slightly tighter feather to avoid bright halos)
+  const blurAmount =
+    mode === 'hard'
+      ? Math.max(2, Math.round(featherPx * 0.65))
+      : Math.max(3, Math.round(featherPx * 1.15));
+
+  const softMask = document.createElement('canvas');
+  softMask.width = w;
+  softMask.height = h;
+  const softCtx = softMask.getContext('2d');
+  if (!softCtx) return sourceCanvas;
+  softCtx.filter = `blur(${blurAmount}px)`;
+  softCtx.drawImage(rawMask, 0, 0);
+  softCtx.filter = 'none';
+  const maskSoft = softCtx.getImageData(0, 0, w, h).data;
+
+  // Dilated ring mask to sample TRUE lit background pixels right outside the shadow border!
+  const ringCanvas = document.createElement('canvas');
+  ringCanvas.width = w;
+  ringCanvas.height = h;
+  const ringCtx = ringCanvas.getContext('2d');
+  let ringData: Uint8ClampedArray | null = null;
+  if (ringCtx) {
+    ringCtx.filter = `blur(${Math.max(12, Math.round(Math.max(w, h) * 0.028))}px)`;
+    ringCtx.drawImage(rawMask, 0, 0);
+    ringCtx.filter = 'none';
+    ringData = ringCtx.getImageData(0, 0, w, h).data;
+  }
+
+  // Collect robust median R, G, B inside the shadow vs. right outside the shadow ring
+  const rawMaskData = rawCtx.getImageData(0, 0, w, h).data;
+  const litR: number[] = [];
+  const litG: number[] = [];
+  const litB: number[] = [];
+  const litL: number[] = [];
+  const shdR: number[] = [];
+  const shdG: number[] = [];
+  const shdB: number[] = [];
+  const shdL: number[] = [];
+
+  const step = Math.max(4, Math.floor((w * h) / 6000) * 4);
+  for (let i = 0; i < sd.length; i += step) {
+    const inside = rawMaskData[i + 3] > 120;
+    const nearOutside = !inside && ringData && ringData[i + 3] > 20 && ringData[i + 3] < 165;
     const r = sd[i];
     const g = sd[i + 1];
     const b = sd[i + 2];
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-    // Weight lift strongest on genuinely darker pixels so highlights never clip white
-    const shadowWeight = Math.max(0, Math.min(1, 1 - Math.pow(lum / Math.max(120, avgLit * 1.15), 1.45)));
-    const effectiveLift = m * strength * shadowWeight;
+    if (inside && lum > 8) {
+      shdR.push(r);
+      shdG.push(g);
+      shdB.push(b);
+      shdL.push(lum);
+    } else if (nearOutside && lum > 18) {
+      litR.push(r);
+      litG.push(g);
+      litB.push(b);
+      litL.push(lum);
+    }
+  }
 
-    // Smooth gamma + gain exposure lift preserving hue ratios
-    const gamma = Math.max(0.45, 1 - effectiveLift * 0.42);
-    const gain = 1 + effectiveLift * (ratio - 1) * 0.72;
+  // Fallback to global upper-half luminance if mask covers almost entire image
+  if (litL.length < 25) {
+    for (let i = 0; i < sd.length; i += step * 2) {
+      if (rawMaskData[i + 3] > 60) continue;
+      const lum = 0.2126 * sd[i] + 0.7152 * sd[i + 1] + 0.0722 * sd[i + 2];
+      if (lum > 75) {
+        litR.push(sd[i]);
+        litG.push(sd[i + 1]);
+        litB.push(sd[i + 2]);
+        litL.push(lum);
+      }
+    }
+  }
 
-    const nr = Math.pow(r / 255, gamma) * 255 * Math.min(1.85, gain) + rBias * effectiveLift;
-    const ng = Math.pow(g / 255, gamma) * 255 * Math.min(1.85, gain);
-    const nb = Math.pow(b / 255, gamma) * 255 * Math.min(1.85, gain) + bBias * effectiveLift;
+  litR.sort((a, b) => a - b);
+  litG.sort((a, b) => a - b);
+  litB.sort((a, b) => a - b);
+  litL.sort((a, b) => a - b);
+  shdR.sort((a, b) => a - b);
+  shdG.sort((a, b) => a - b);
+  shdB.sort((a, b) => a - b);
+  shdL.sort((a, b) => a - b);
 
-    // Soft shoulder roll-off near 255 to avoid harsh clipped patches
-    const blend = Math.min(1, m * (0.45 + 0.55 * strength));
-    od[i] = clampByte(r + (nr - r) * blend);
-    od[i + 1] = clampByte(g + (ng - g) * blend);
-    od[i + 2] = clampByte(b + (nb - b) * blend);
-    od[i + 3] = a;
+  // Use 65th percentile of lit border (robustly selects sunlit side rather than dark objects near the shadow)
+  const litIdx = (arr: number[]) => arr[Math.min(arr.length - 1, Math.floor(arr.length * 0.65))];
+  const targetR = litR.length ? litIdx(litR) : 205;
+  const targetG = litG.length ? litIdx(litG) : 205;
+  const targetB = litB.length ? litIdx(litB) : 205;
+  const targetLum = litL.length ? litIdx(litL) : 205;
+
+  const baseShdR = Math.max(12, shdR.length ? medianFromSorted(shdR) : targetR * 0.52);
+  const baseShdG = Math.max(12, shdG.length ? medianFromSorted(shdG) : targetG * 0.54);
+  const baseShdB = Math.max(12, shdB.length ? medianFromSorted(shdB) : targetB * 0.58);
+  const baseShdL = Math.max(12, shdL.length ? medianFromSorted(shdL) : targetLum * 0.54);
+
+  const maxGain = mode === 'hard' ? 4.2 : 3.2;
+  const lumGain = clamp(targetLum / baseShdL, 1.05, maxGain);
+  // Exact per-channel gain matches both brightness AND kills the cool blue shadow color cast!
+  const chGainR = clamp(targetR / baseShdR, 1.02, maxGain * 1.08);
+  const chGainG = clamp(targetG / baseShdG, 1.02, maxGain * 1.05);
+  const chGainB = clamp(targetB / baseShdB, 0.92, maxGain);
+
+  const gR = lumGain + (chGainR - lumGain) * colorMatch;
+  const gG = lumGain + (chGainG - lumGain) * colorMatch;
+  const gB = lumGain + (chGainB - lumGain) * colorMatch;
+
+  // Additive shadow fill (helps lift very deep hard shadows smoothly without amplifying black noise harshly)
+  const addLiftR = Math.max(0, (targetR - baseShdR) * (mode === 'hard' ? 0.34 : 0.22));
+  const addLiftG = Math.max(0, (targetG - baseShdG) * (mode === 'hard' ? 0.34 : 0.22));
+  const addLiftB = Math.max(0, (targetB - baseShdB) * (mode === 'hard' ? 0.34 : 0.22));
+
+  // Optional local envelope blend for smooth uneven lighting gradients
+  const localEnv = buildIlluminationMap(sd, w, h, 140, false);
+
+  for (let y = 0; y < h; y += 1) {
+    const v = y / Math.max(1, h - 1);
+    for (let x = 0; x < w; x += 1) {
+      const u = x / Math.max(1, w - 1);
+      const p = (y * w + x) * 4;
+      const r = sd[p];
+      const g = sd[p + 1];
+      const b = sd[p + 2];
+      const a = sd[p + 3];
+
+      const rawM = maskSoft[p + 3] / 255;
+      if (rawM <= 0.004 || a === 0) {
+        od[p] = r;
+        od[p + 1] = g;
+        od[p + 2] = b;
+        od[p + 3] = a;
+        continue;
+      }
+
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const m = mode === 'hard' ? smoothstep(0.08, 0.85, rawM) : rawM;
+
+      // Combine multiplicative gain + gentle additive lift matching surrounding lit RGB
+      let nr = r * gR * 0.72 + (r + addLiftR) * 0.28 + extraBright;
+      let ng = g * gG * 0.72 + (g + addLiftG) * 0.28 + extraBright;
+      let nb = b * gB * 0.72 + (b + addLiftB) * 0.28 + extraBright;
+
+      // In hard mode, blend gently toward local-normalized illumination to flatten sharp edge contrast
+      if (mode === 'hard') {
+        const lEnv = Math.max(20, sampleMapBilinear(localEnv.lumMap, localEnv.gw, localEnv.gh, u, v));
+        const localScale = clamp(targetLum / lEnv, 1.0, 2.4);
+        nr = nr * 0.76 + (r * localScale + extraBright * 0.5) * 0.24;
+        ng = ng * 0.76 + (g * localScale + extraBright * 0.5) * 0.24;
+        nb = nb * 0.76 + (b * localScale + extraBright * 0.5) * 0.24;
+      }
+
+      // Soft highlight roll-off so already-bright pixels inside mask never blow out pure white
+      const highlightProtect = smoothstep(targetLum * 1.18, targetLum * 0.72, lum);
+      const effectiveBlend = clamp(m * strength * (0.28 + 0.72 * highlightProtect), 0, 1);
+
+      // Gentle shoulder compression above 235
+      const roll = (val: number) => (val <= 235 ? val : 235 + (val - 235) * 0.35);
+
+      od[p] = clampByte(r + (roll(nr) - r) * effectiveBlend);
+      od[p + 1] = clampByte(g + (roll(ng) - g) * effectiveBlend);
+      od[p + 2] = clampByte(b + (roll(nb) - b) * effectiveBlend);
+      od[p + 3] = a;
+    }
   }
 
   outCtx.putImageData(outImg, 0, 0);
@@ -286,20 +767,24 @@ export function ShadowRemoverWorkspace() {
 
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [imageDims, setImageDims] = useState<{ w: number; h: number } | null>(null);
-  const [brushSize, setBrushSize] = useState<number>(36);
+  const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string>('');
+  const [resultPreviewUrl, setResultPreviewUrl] = useState<string>('');
+
+  const [mode, setMode] = useState<RemovalMode>('hard');
+  const [brushSize, setBrushSize] = useState<number>(40);
   const [brushMode, setBrushMode] = useState<'paint' | 'erase'>('paint');
   const [autoDetect, setAutoDetect] = useState<boolean>(true);
-  const [liftStrength, setLiftStrength] = useState<number>(60);
-  const [feather, setFeather] = useState<number>(18);
-  const [warmth, setWarmth] = useState<number>(2);
+  const [sensitivity, setSensitivity] = useState<number>(58);
+  const [liftStrength, setLiftStrength] = useState<number>(85);
+  const [feather, setFeather] = useState<number>(14);
+  const [colorMatch, setColorMatch] = useState<number>(70);
+  const [brightnessBoost, setBrightnessBoost] = useState<number>(4);
 
   const [undoCount, setUndoCount] = useState<number>(0);
   const [redoCount, setRedoCount] = useState<number>(0);
-  const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
 
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [hasResult, setHasResult] = useState<boolean>(false);
-  const [resultPreviewUrl, setResultPreviewUrl] = useState<string>('');
   const [showOriginalSplit, setShowOriginalSplit] = useState<boolean>(true);
   const [splitPos, setSplitPos] = useState<number>(50);
   const [analysis, setAnalysis] = useState<ShadowAnalysis | null>(null);
@@ -317,14 +802,15 @@ export function ShadowRemoverWorkspace() {
   const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resultCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const previewWrapRef = useRef<HTMLDivElement | null>(null);
+  const cursorRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const drawingRef = useRef<boolean>(false);
   const lastPtRef = useRef<{ x: number; y: number } | null>(null);
+  const draggingSplitRef = useRef<boolean>(false);
   const undoStackRef = useRef<ImageData[]>([]);
   const redoStackRef = useRef<ImageData[]>([]);
 
-  // Fetch current AI availability & free use allowance (no key exposed)
   useEffect(() => {
     let active = true;
     fetch('/api/ai/status')
@@ -342,7 +828,6 @@ export function ShadowRemoverWorkspace() {
     };
   }, []);
 
-  // Countdown timer displaying server memory auto-delete window (60s)
   useEffect(() => {
     if (deleteCountdown === null || deleteCountdown <= 0) return;
     const t = window.setTimeout(() => {
@@ -373,7 +858,7 @@ export function ShadowRemoverWorkspace() {
 
   const pushMaskSnapshot = () => {
     const mask = maskCanvasRef.current;
-    if (!mask) return;
+    if (!mask || mask.width === 0) return;
     const ctx = mask.getContext('2d');
     if (!ctx) return;
     const snap = ctx.getImageData(0, 0, mask.width, mask.height);
@@ -413,7 +898,31 @@ export function ShadowRemoverWorkspace() {
     if (!ctx) return;
     pushMaskSnapshot();
     ctx.clearRect(0, 0, mask.width, mask.height);
+    setNotice('Mask cleared. Paint over shadows or click Auto-Mask.');
   };
+
+  const handleAutoMaskNow = useCallback(
+    (regionsOverride?: ShadowRegion[], sensOverride?: number) => {
+      const src = sourceCanvasRef.current;
+      const mask = maskCanvasRef.current;
+      if (!src || !mask) return 0;
+      pushMaskSnapshot();
+      const pct = paintAutoDetectedShadowMask(
+        src,
+        mask,
+        regionsOverride ?? analysis?.regions ?? [],
+        sensOverride ?? sensitivity,
+      );
+      setHasResult(false);
+      setNotice(
+        pct > 0
+          ? `Auto-detected ~${pct}% shadow area! Refine with Paint/Erase or click Remove Shadow.`
+          : 'No strong shadows detected — increase Sensitivity or paint manually with the brush.',
+      );
+      return pct;
+    },
+    [analysis, sensitivity],
+  );
 
   const handleFiles = useCallback(
     (files: File[]) => {
@@ -426,6 +935,7 @@ export function ShadowRemoverWorkspace() {
       setError(null);
       setNotice(null);
       setHasResult(false);
+      setResultPreviewUrl('');
       setAnalysis(null);
       setExifInfo(null);
       setDeleteCountdown(null);
@@ -454,6 +964,8 @@ export function ShadowRemoverWorkspace() {
         if (sCtx) sCtx.drawImage(img, 0, 0, w, h);
         sourceCanvasRef.current = srcCanvas;
 
+        // Cache preview ONCE so pointer moves never re-encode JPEG
+        setOriginalPreviewUrl(srcCanvas.toDataURL('image/jpeg', 0.9));
         setSourceFile(file);
         setImageDims({ w, h });
         undoStackRef.current = [];
@@ -468,6 +980,7 @@ export function ShadowRemoverWorkspace() {
             const mCtx = mask.getContext('2d');
             if (mCtx) mCtx.clearRect(0, 0, w, h);
           }
+          setNotice('Paint over the shadow area, or click "Auto-Mask" to detect shadows automatically.');
         });
       };
       img.onerror = () => {
@@ -493,6 +1006,19 @@ export function ShadowRemoverWorkspace() {
     };
   };
 
+  const updateCursorDom = (x: number, y: number, visible: boolean) => {
+    const el = cursorRef.current;
+    if (!el) return;
+    if (!visible) {
+      el.style.opacity = '0';
+      return;
+    }
+    el.style.opacity = '1';
+    el.style.width = `${brushSize}px`;
+    el.style.height = `${brushSize}px`;
+    el.style.transform = `translate(${x - brushSize / 2}px, ${y - brushSize / 2}px)`;
+  };
+
   const strokeSegment = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const mask = maskCanvasRef.current;
     if (!mask) return;
@@ -512,7 +1038,7 @@ export function ShadowRemoverWorkspace() {
       ctx.strokeStyle = 'rgba(0,0,0,1)';
     } else {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = 'rgba(217, 70, 239, 0.9)';
+      ctx.strokeStyle = 'rgba(217, 70, 239, 0.92)';
     }
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
@@ -528,13 +1054,13 @@ export function ShadowRemoverWorkspace() {
     pushMaskSnapshot();
     drawingRef.current = true;
     lastPtRef.current = { x: pt.x, y: pt.y };
-    setCursorPos({ x: pt.clientX, y: pt.clientY });
+    updateCursorDom(pt.clientX, pt.clientY, true);
     strokeSegment({ x: pt.x, y: pt.y }, { x: pt.x + 0.01, y: pt.y + 0.01 });
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const pt = getCanvasPoint(e);
-    setCursorPos({ x: pt.clientX, y: pt.clientY });
+    updateCursorDom(pt.clientX, pt.clientY, !hasResult);
     if (!drawingRef.current || !lastPtRef.current) return;
     strokeSegment(lastPtRef.current, { x: pt.x, y: pt.y });
     lastPtRef.current = { x: pt.x, y: pt.y };
@@ -545,54 +1071,93 @@ export function ShadowRemoverWorkspace() {
     lastPtRef.current = null;
   };
 
-  const applyShadowRemovalToPreview = useCallback(
+  const renderResult = useCallback(
     (
       nextAnalysis: ShadowAnalysis | null,
+      overrideMode?: RemovalMode,
       overrideLift?: number,
       overrideFeather?: number,
-      overrideWarmth?: number,
+      overrideColorMatch?: number,
+      overrideBright?: number,
       useRegionsFlag?: boolean,
     ) => {
       const src = sourceCanvasRef.current;
       const mask = maskCanvasRef.current;
       if (!src || !mask) return;
 
-      const regions = nextAnalysis?.regions ?? [];
-      const lift = overrideLift ?? liftStrength;
-      const feath = overrideFeather ?? feather;
-      const warm = overrideWarmth ?? warmth;
-      const applyRegions = useRegionsFlag ?? autoDetect;
-
-      const lifted = renderShadowLiftedCanvas(src, mask, regions, lift, feath, warm, applyRegions);
-      resultCanvasRef.current = lifted;
-      setResultPreviewUrl(lifted.toDataURL('image/png'));
-      setHasResult(true);
-      setSplitPos(50);
-    },
-    [autoDetect, feather, liftStrength, warmth],
-  );
-
-  // Live debounced re-render when user adjusts sliders after result is generated
-  useEffect(() => {
-    if (!hasResult) return;
-    const timer = window.setTimeout(() => {
-      const src = sourceCanvasRef.current;
-      const mask = maskCanvasRef.current;
-      if (!src || !mask) return;
       const lifted = renderShadowLiftedCanvas(
         src,
         mask,
-        analysis?.regions ?? [],
-        liftStrength,
-        feather,
-        warmth,
-        autoDetect,
+        nextAnalysis?.regions ?? [],
+        overrideMode ?? mode,
+        overrideLift ?? liftStrength,
+        overrideFeather ?? feather,
+        overrideColorMatch ?? colorMatch,
+        overrideBright ?? brightnessBoost,
+        useRegionsFlag ?? autoDetect,
       );
       resultCanvasRef.current = lifted;
       setResultPreviewUrl(lifted.toDataURL('image/png'));
-    }, 60);
+      setHasResult(true);
+    },
+    [autoDetect, brightnessBoost, colorMatch, feather, liftStrength, mode],
+  );
+
+  // Instant debounced live re-render when user tweaks mode/sliders while viewing result
+  useEffect(() => {
+    if (!hasResult) return;
+    const timer = window.setTimeout(() => {
+      renderResult(analysis);
+    }, 45);
     return () => window.clearTimeout(timer);
-  }, [analysis, autoDetect, feather, hasResult, liftStrength, warmth]);
+  }, [analysis, autoDetect, brightnessBoost, colorMatch, feather, hasResult, liftStrength, mode, renderResult]);
+
+  // Preset helper switching mode + optimal lighting parameters
+  const selectMode = (nextMode: RemovalMode) => {
+    setMode(nextMode);
+    if (nextMode === 'document') {
+      setLiftStrength(95);
+      setColorMatch(80);
+      setBrightnessBoost(10);
+      setFeather(10);
+    } else if (nextMode === 'hard') {
+      setLiftStrength(88);
+      setColorMatch(75);
+      setBrightnessBoost(4);
+      setFeather(14);
+    } else {
+      setLiftStrength(72);
+      setColorMatch(55);
+      setBrightnessBoost(2);
+      setFeather(20);
+    }
+  };
+
+  // Run fast instant shadow removal right on the device (also used if user clicks Instant Clean)
+  const handleInstantRemove = () => {
+    const src = sourceCanvasRef.current;
+    const mask = maskCanvasRef.current;
+    if (!src || !mask) return;
+    setError(null);
+
+    if (mode !== 'document' && !maskHasAnyPaint(mask)) {
+      const pct = paintAutoDetectedShadowMask(src, mask, analysis?.regions ?? [], sensitivity);
+      if (pct === 0) {
+        setError('Could not detect clear shadows automatically. Paint over the shadow with the brush and try again.');
+        return;
+      }
+    }
+
+    setTaskProgress('Removing shadow...', 60);
+    renderResult(analysis);
+    setExifInfo('EXIF-free Canvas output');
+    setNotice(
+      mode === 'document'
+        ? 'Page illumination normalized! Slide Before/After or adjust Strength & Brightness.'
+        : 'Shadow removed! Drag the Before/After bar, tweak sliders, or tap Adjust Mask for finer edges.',
+    );
+    completeTaskProgress('Shadow removed!');
+  };
 
   const executeRemoveShadow = async (captchaPayload?: { captchaId: string; captchaAnswer: string }) => {
     if (!sourceFile || !sourceCanvasRef.current || !maskCanvasRef.current) return;
@@ -601,9 +1166,10 @@ export function ShadowRemoverWorkspace() {
       return;
     }
 
-    const painted = maskHasAnyPaint(maskCanvasRef.current);
-    if (!autoDetect && !painted) {
-      setError('Paint over a shadow area first, or turn on Auto-Detect.');
+    let painted = maskHasAnyPaint(maskCanvasRef.current);
+    // In local-only modes (or if user didn't paint and autoDetect is off)
+    if (!autoDetect && !painted && mode !== 'document') {
+      setError('Paint over the shadow area first, or turn on Auto-Detect.');
       return;
     }
 
@@ -615,7 +1181,7 @@ export function ShadowRemoverWorkspace() {
     setError(null);
     setNotice(null);
     setIsProcessing(true);
-    setTaskProgress('Stripping EXIF & analyzing shadows...', 30);
+    setTaskProgress('Stripping EXIF & running AI shadow analysis...', 30);
 
     try {
       const imageBase64 = buildAnalysisDataUrl(sourceCanvasRef.current, sourceFile.type);
@@ -644,8 +1210,9 @@ export function ShadowRemoverWorkspace() {
       }
 
       if (!res.ok) {
-        setError(typeof data?.error === 'string' ? data.error : 'Unable to process this image right now.');
-        completeTaskProgress('Request failed');
+        // Never silently mask upstream errors — show clear message + offer instant local engine button
+        setError(typeof data?.error === 'string' ? data.error : 'AI shadow analysis is temporarily unavailable.');
+        completeTaskProgress('AI unavailable');
         return;
       }
 
@@ -661,54 +1228,59 @@ export function ShadowRemoverWorkspace() {
         regions: [],
         recommendedLift: liftStrength,
         recommendedFeather: feather,
-        warmthShift: warmth,
-        summary: 'Lighting analysis complete.',
+        warmthShift: 0,
+        summary: 'AI analysis complete.',
       };
 
       setAnalysis(nextAnalysis);
-      setLiftStrength(nextAnalysis.recommendedLift);
-      setFeather(nextAnalysis.recommendedFeather);
-      setWarmth(nextAnalysis.warmthShift);
-      setTaskProgress('Blending shadow lighting...', 78);
 
-      applyShadowRemovalToPreview(
+      // If the user didn't paint a mask and isn't in Document mode, auto-build a crisp pixel mask using Gemini regions + local CV!
+      if (!painted && mode !== 'document') {
+        paintAutoDetectedShadowMask(
+          sourceCanvasRef.current,
+          maskCanvasRef.current,
+          nextAnalysis.regions,
+          sensitivity,
+        );
+        painted = true;
+      }
+
+      const targetLift = Math.max(liftStrength, Math.min(96, nextAnalysis.recommendedLift + 15));
+      setLiftStrength(targetLift);
+      setTaskProgress('Matching surrounding lighting & removing shadow...', 80);
+
+      renderResult(
         nextAnalysis,
-        nextAnalysis.recommendedLift,
-        nextAnalysis.recommendedFeather,
-        nextAnalysis.warmthShift,
+        mode,
+        targetLift,
+        feather,
+        colorMatch,
+        brightnessBoost,
         autoDetect,
       );
 
       setNotice(
-        `${nextAnalysis.summary} Found ${nextAnalysis.regions.length} shadow region${
-          nextAnalysis.regions.length === 1 ? '' : 's'
-        }. Adjust sliders or mask anytime.`,
+        `${nextAnalysis.summary} Drag the Before/After bar or tweak Shadow Lift / Color Match to fine-tune.`,
       );
-      completeTaskProgress('Shadow removal ready!');
+      completeTaskProgress('Shadow removed!');
     } catch {
-      setError('Connection error. Please try again.');
+      setError('Connection error with AI service. You can tap "Instant Fix (On Device)" below.');
       completeTaskProgress('Connection error');
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const handleApplyLocalMaskOnly = () => {
-    if (!maskCanvasRef.current || !maskHasAnyPaint(maskCanvasRef.current)) {
-      setError('Paint over the shadow area first to apply local shadow lifting.');
-      return;
-    }
-    setError(null);
-    applyShadowRemovalToPreview(null, liftStrength, feather, warmth, false);
-    setExifInfo('EXIF-free Canvas output');
-    setNotice('Applied local mask lighting lift directly in your browser (no AI call).');
-  };
-
   const handleDownload = () => {
     const out = resultCanvasRef.current;
     if (!out || !sourceFile) return;
     const ext = sourceFile.type === 'image/png' ? 'png' : sourceFile.type === 'image/webp' ? 'webp' : 'jpg';
-    const outMime = sourceFile.type === 'image/png' ? 'image/png' : sourceFile.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    const outMime =
+      sourceFile.type === 'image/png'
+        ? 'image/png'
+        : sourceFile.type === 'image/webp'
+        ? 'image/webp'
+        : 'image/jpeg';
     const baseName = sourceFile.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-') || 'image';
 
     out.toBlob(
@@ -725,15 +1297,16 @@ export function ShadowRemoverWorkspace() {
         completeTaskProgress('Downloaded EXIF-free image!');
       },
       outMime,
-      0.92,
+      0.93,
     );
   };
 
   const handleResetImage = () => {
     setSourceFile(null);
     setImageDims(null);
-    setHasResult(false);
+    setOriginalPreviewUrl('');
     setResultPreviewUrl('');
+    setHasResult(false);
     setAnalysis(null);
     setError(null);
     setNotice(null);
@@ -746,11 +1319,16 @@ export function ShadowRemoverWorkspace() {
     syncHistoryCounts();
   };
 
-  // Lightweight preview URL for the original canvas
-  const originalPreviewUrl = sourceCanvasRef.current ? sourceCanvasRef.current.toDataURL('image/jpeg', 0.85) : '';
+  const updateSplitFromClientX = (clientX: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 100, 0, 100);
+    setSplitPos(pct);
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {/* First-Use Privacy Consent Modal */}
       {showConsentModal && (
         <div
@@ -773,9 +1351,9 @@ export function ShadowRemoverWorkspace() {
             </div>
 
             <ul className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-              <li>• Images are analyzed with free-tier Gemini shadow analysis (no paid image regeneration).</li>
+              <li>• AI shadow detection uses server-side Gemini analysis paired with instant illumination matching.</li>
               <li>• Processing happens strictly in memory with <strong>zero disk storage</strong>.</li>
-              <li>• Camera/GPS EXIF metadata is stripped before analysis and from your download.</li>
+              <li>• EXIF metadata (camera/GPS) is stripped before analysis and from your download.</li>
               <li>• Server memory buffers are wiped immediately and cleared within <strong>60 seconds</strong>.</li>
               <li>• First 3 AI runs are free without checks; then a quick verification question appears.</li>
             </ul>
@@ -803,7 +1381,7 @@ export function ShadowRemoverWorkspace() {
         </div>
       )}
 
-      {/* CAPTCHA Modal (enforced server-side after 3 free uses) */}
+      {/* CAPTCHA Modal */}
       {showCaptchaModal && captchaChallenge && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
@@ -856,7 +1434,7 @@ export function ShadowRemoverWorkspace() {
         </div>
       )}
 
-      {/* Top Badge */}
+      {/* Privacy & Status Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300/60 dark:border-fuchsia-500/35 bg-violet-50/90 dark:bg-violet-950/35 px-3.5 py-2">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-violet-900 dark:text-fuchsia-200">
           <span>🤖 AI-powered · Your file deleted in 60s</span>
@@ -872,13 +1450,13 @@ export function ShadowRemoverWorkspace() {
         </div>
       </div>
 
-      {/* Upload Zone (collapses out of the way once image loads) */}
+      {/* Upload Zone */}
       {!sourceFile && (
         <FileDropzone
           accept="image/jpeg,image/png,image/webp"
           maxSizeMB={MAX_MB}
           onFiles={handleFiles}
-          label="Drop a photo with shadows here or click to browse"
+          label="Drop a photo or shadowed document here"
           hint={`JPG, PNG, or WebP · Max ${MAX_MB} MB · EXIF stripped · Auto-deleted in 60s`}
         />
       )}
@@ -886,13 +1464,13 @@ export function ShadowRemoverWorkspace() {
       {error && (
         <div className="space-y-2">
           <StatusBanner variant="error">{error}</StatusBanner>
-          {sourceFile && !hasResult && (
+          {sourceFile && (
             <button
               type="button"
-              onClick={handleApplyLocalMaskOnly}
-              className="btn-3d-sky rounded-xl px-4 py-1.5 text-xs font-extrabold cursor-pointer"
+              onClick={handleInstantRemove}
+              className="btn-3d-primary rounded-xl px-4 py-1.5 text-xs font-extrabold cursor-pointer"
             >
-              Apply Painted Mask Locally Instead
+              Instant Fix (On Device)
             </button>
           )}
         </div>
@@ -903,7 +1481,52 @@ export function ShadowRemoverWorkspace() {
       {/* Active Studio Workspace */}
       {sourceFile && imageDims && (
         <div className="space-y-3">
-          {/* Compact Top Toolbar */}
+          {/* Mode Selector Pills (Hard Shadow / Balanced / Document Page) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => selectMode('hard')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                  mode === 'hard' ? 'btn-3d-violet' : 'btn-3d-secondary'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                Hard Shadow
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode('balanced')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                  mode === 'balanced' ? 'btn-3d-sky' : 'btn-3d-secondary'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                Portrait / Soft
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode('document')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                  mode === 'document' ? 'btn-3d-amber' : 'btn-3d-secondary'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                Document / Paper
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetImage}
+              className="btn-3d-sky inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              Change
+            </button>
+          </div>
+
+          {/* Mask Editing Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50/90 dark:bg-[#0A101D] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -934,72 +1557,84 @@ export function ShadowRemoverWorkspace() {
               </button>
               <button
                 type="button"
+                onClick={() => handleAutoMaskNow()}
+                className="btn-3d-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                title="Automatically detect and highlight dark shadow pixels"
+              >
+                <ScanSearch className="w-3.5 h-3.5" aria-hidden="true" />
+                Auto-Mask
+              </button>
+              <button
+                type="button"
                 disabled={undoCount === 0}
                 onClick={handleUndo}
-                className="btn-3d-amber inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
+                className="btn-3d-amber inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
                 title="Undo stroke"
               >
                 <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Undo</span>
               </button>
               <button
                 type="button"
                 disabled={redoCount === 0}
                 onClick={handleRedo}
-                className="btn-3d-sky inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
+                className="btn-3d-sky inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
                 title="Redo stroke"
               >
                 <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Redo</span>
               </button>
               <button
                 type="button"
                 onClick={handleClearMask}
-                className="btn-3d-rose inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                className="btn-3d-rose inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold cursor-pointer"
                 title="Clear mask"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Clear</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoDetect}
-                  onChange={(e) => setAutoDetect(e.target.checked)}
-                  className="h-4 w-4 accent-violet-600 rounded"
-                />
-                Auto-Detect
-              </label>
-              <button
-                type="button"
-                onClick={handleResetImage}
-                className="btn-3d-sky inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                Change
-              </button>
-            </div>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoDetect}
+                onChange={(e) => setAutoDetect(e.target.checked)}
+                className="h-4 w-4 accent-violet-600 rounded"
+              />
+              AI Auto-Detect
+            </label>
           </div>
 
-          {/* Interactive Mask Canvas / Before-After Preview Stage */}
+          {/* Interactive Mask Canvas / Live Drag Before-After Viewport */}
           <div className="relative overflow-hidden rounded-2xl border border-slate-300 dark:border-[#24324E] bg-[#0B1120] flex items-center justify-center p-2">
             <div
-              ref={previewWrapRef}
-              className="relative inline-block max-w-full select-none"
+              ref={stageRef}
+              onPointerDown={(e) => {
+                if (!hasResult || !showOriginalSplit) return;
+                draggingSplitRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateSplitFromClientX(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (!draggingSplitRef.current) return;
+                updateSplitFromClientX(e.clientX);
+              }}
+              onPointerUp={() => {
+                draggingSplitRef.current = false;
+              }}
+              className={`relative inline-block max-w-full select-none ${
+                hasResult && showOriginalSplit ? 'cursor-ew-resize touch-none' : ''
+              }`}
               style={{ maxHeight: '60vh' }}
             >
-              {/* Base Image */}
-              <img
-                src={originalPreviewUrl}
-                alt="Uploaded preview"
-                draggable={false}
-                className="block max-h-[58vh] w-auto max-w-full rounded-lg object-contain pointer-events-none"
-              />
+              {originalPreviewUrl && (
+                <img
+                  src={originalPreviewUrl}
+                  alt="Uploaded preview"
+                  draggable={false}
+                  className="block max-h-[58vh] w-auto max-w-full rounded-lg object-contain pointer-events-none"
+                />
+              )}
 
-              {/* Painted Mask Canvas Overlay (kept mounted so strokes persist during live preview & Adjust Mask) */}
+              {/* Mask Canvas (kept mounted when viewing result so strokes persist for live sliders & Adjust Mask) */}
               <canvas
                 ref={maskCanvasRef}
                 onPointerDown={handlePointerDown}
@@ -1007,31 +1642,27 @@ export function ShadowRemoverWorkspace() {
                 onPointerUp={handlePointerUp}
                 onPointerLeave={() => {
                   handlePointerUp();
-                  setCursorPos(null);
+                  updateCursorDom(0, 0, false);
                 }}
                 className={`absolute inset-0 h-full w-full rounded-lg opacity-55 touch-none cursor-crosshair ${
                   hasResult ? 'hidden' : ''
                 }`}
               />
 
-              {/* Live Brush Cursor Ring */}
-              {!hasResult && cursorPos && (
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute rounded-full border-2 ${
-                    brushMode === 'erase' ? 'border-amber-300' : 'border-fuchsia-300'
-                  }`}
-                  style={{
-                    width: brushSize,
-                    height: brushSize,
-                    left: cursorPos.x - brushSize / 2,
-                    top: cursorPos.y - brushSize / 2,
-                    backgroundColor: brushMode === 'erase' ? 'rgba(251,191,36,0.12)' : 'rgba(217,70,239,0.14)',
-                  }}
-                />
-              )}
+              {/* Zero-re-render DOM Brush Cursor Ring */}
+              <div
+                ref={cursorRef}
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 left-0 rounded-full border-2 ${
+                  brushMode === 'erase' ? 'border-amber-300' : 'border-fuchsia-300'
+                }`}
+                style={{
+                  opacity: 0,
+                  backgroundColor: brushMode === 'erase' ? 'rgba(251,191,36,0.14)' : 'rgba(217,70,239,0.16)',
+                }}
+              />
 
-              {/* AI-Detected Shadow Region Overlays */}
+              {/* AI-Detected Bounding Regions */}
               {autoDetect && analysis && analysis.regions.length > 0 && !hasResult && (
                 <div className="pointer-events-none absolute inset-0">
                   {analysis.regions.map((r, i) => (
@@ -1049,7 +1680,7 @@ export function ShadowRemoverWorkspace() {
                 </div>
               )}
 
-              {/* Before / After Comparison Overlay */}
+              {/* Before / After Comparison */}
               {hasResult && resultPreviewUrl && (
                 <>
                   <img
@@ -1066,9 +1697,12 @@ export function ShadowRemoverWorkspace() {
                   {showOriginalSplit && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.8)]"
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.85)]"
                       style={{ left: `${splitPos}%` }}
                     >
+                      <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-7 h-7 rounded-full border-2 border-white bg-violet-600/95 shadow-lg flex items-center justify-center text-[10px] font-extrabold text-white">
+                        ↔
+                      </div>
                       <span className="absolute top-2 -left-12 rounded bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         Before
                       </span>
@@ -1082,11 +1716,11 @@ export function ShadowRemoverWorkspace() {
             </div>
           </div>
 
-          {/* Sliders (Compact 1-row grid on tablet/desktop) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3">
+          {/* Control Sliders */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3">
             <label className="space-y-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Brush Size</span>
+                <span>Brush</span>
                 <span className="tabular-nums text-violet-600 dark:text-fuchsia-300">{brushSize} px</span>
               </div>
               <input
@@ -1107,7 +1741,7 @@ export function ShadowRemoverWorkspace() {
               <input
                 type="range"
                 min={10}
-                max={95}
+                max={100}
                 value={liftStrength}
                 onChange={(e) => setLiftStrength(Number(e.target.value))}
                 className="w-full accent-emerald-500"
@@ -1116,51 +1750,62 @@ export function ShadowRemoverWorkspace() {
 
             <label className="space-y-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Edge Feather</span>
+                <span>Color Match</span>
+                <span className="tabular-nums text-cyan-600 dark:text-cyan-300">{colorMatch}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={colorMatch}
+                onChange={(e) => setColorMatch(Number(e.target.value))}
+                className="w-full accent-cyan-500"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <span>Edge Blend</span>
                 <span className="tabular-nums text-sky-600 dark:text-sky-300">{feather}</span>
               </div>
               <input
                 type="range"
-                min={5}
-                max={45}
+                min={2}
+                max={40}
                 value={feather}
                 onChange={(e) => setFeather(Number(e.target.value))}
                 className="w-full accent-sky-500"
               />
             </label>
 
-            <label className="space-y-1">
+            <label className="space-y-1 col-span-2 lg:col-span-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Warmth Balance</span>
+                <span>{hasResult ? 'Brightness' : 'Auto Sensitivity'}</span>
                 <span className="tabular-nums text-amber-600 dark:text-amber-300">
-                  {warmth > 0 ? `+${warmth}` : warmth}
+                  {hasResult ? (brightnessBoost > 0 ? `+${brightnessBoost}` : brightnessBoost) : `${sensitivity}%`}
                 </span>
               </div>
-              <input
-                type="range"
-                min={-20}
-                max={20}
-                value={warmth}
-                onChange={(e) => setWarmth(Number(e.target.value))}
-                className="w-full accent-amber-500"
-              />
+              {hasResult ? (
+                <input
+                  type="range"
+                  min={-20}
+                  max={40}
+                  value={brightnessBoost}
+                  onChange={(e) => setBrightnessBoost(Number(e.target.value))}
+                  className="w-full accent-amber-500"
+                />
+              ) : (
+                <input
+                  type="range"
+                  min={15}
+                  max={95}
+                  value={sensitivity}
+                  onChange={(e) => setSensitivity(Number(e.target.value))}
+                  className="w-full accent-amber-500"
+                />
+              )}
             </label>
           </div>
-
-          {/* Split Slider when viewing result */}
-          {hasResult && showOriginalSplit && (
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] px-3 py-2">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">Before / After</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={splitPos}
-                onChange={(e) => setSplitPos(Number(e.target.value))}
-                className="w-full accent-cyan-500"
-              />
-            </div>
-          )}
 
           {/* Primary Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1168,15 +1813,25 @@ export function ShadowRemoverWorkspace() {
               <button
                 type="button"
                 disabled={isProcessing}
+                onClick={handleInstantRemove}
+                className="btn-3d-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                Remove Shadow
+              </button>
+
+              <button
+                type="button"
+                disabled={isProcessing}
                 onClick={() => void executeRemoveShadow()}
-                className="btn-3d-violet inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50"
+                className="btn-3d-violet inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold cursor-pointer disabled:opacity-50"
               >
                 {isProcessing ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <ScanSearch className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                {isProcessing ? 'Analyzing Shadows...' : 'Remove Shadow'}
+                {isProcessing ? 'Analyzing...' : 'AI Detect & Remove'}
               </button>
 
               {hasResult && (
@@ -1211,7 +1866,7 @@ export function ShadowRemoverWorkspace() {
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="btn-3d-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-extrabold cursor-pointer"
+                  className="btn-3d-sky inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-extrabold cursor-pointer"
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
                   Download
