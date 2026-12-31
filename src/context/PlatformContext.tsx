@@ -1,36 +1,17 @@
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+import type { User } from 'firebase/auth';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import {
-  auth,
-  db,
-  googleProvider,
   handleFirestoreError,
+  loadFirebase,
   OperationType,
 } from '../lib/firebase';
 import {
@@ -77,6 +58,7 @@ interface PlatformContextValue {
   configsLoaded: boolean;
   toolConfigs: Record<string, ToolConfig>;
   siteSettings: SiteSettings;
+  ensureFirebase: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   getToolConfig: (slug: string) => ToolConfig | undefined;
@@ -138,63 +120,34 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
   const [toolConfigs, setToolConfigs] = useState<Record<string, ToolConfig>>({});
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
-  // Track auth state and resolve admin role
+  const authUnsubRef = useRef<(() => void) | null>(null);
+  const initPromiseRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
+
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      if (!nextUser) {
-        setIsAdmin(false);
-        setAdminCheckLoading(false);
-        setAuthReady(true);
-        return;
-      }
-
-      const isVerifiedBootstrapped =
-        nextUser.emailVerified &&
-        typeof nextUser.email === 'string' &&
-        nextUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
-
-      if (isVerifiedBootstrapped) {
-        setIsAdmin(true);
-        setAdminCheckLoading(false);
-        setAuthReady(true);
-        return;
-      }
-
-      if (!nextUser.emailVerified) {
-        setIsAdmin(false);
-        setAdminCheckLoading(false);
-        setAuthReady(true);
-        return;
-      }
-
-      setAdminCheckLoading(true);
-      try {
-        const snap = await getDoc(doc(db, 'admins', nextUser.uid));
-        setIsAdmin(snap.exists());
-      } catch {
-        setIsAdmin(false);
-      } finally {
-        setAdminCheckLoading(false);
-        setAuthReady(true);
-      }
-    });
-
-    return unsubscribe;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      authUnsubRef.current?.();
+      authUnsubRef.current = null;
+    };
   }, []);
 
-  // Load public catalog configs & site settings once on startup (quota-efficient)
+  // Load live catalog configs & site settings from Firestore (called lazily only when needed)
   const refreshConfigs = useCallback(async () => {
     try {
-      const q = query(
-        collection(db, 'toolConfigs'),
-        where('enabled', 'in', [true, false]),
-        limit(200),
+      const { db, firestoreMod } = await loadFirebase();
+      const q = firestoreMod.query(
+        firestoreMod.collection(db, 'toolConfigs'),
+        firestoreMod.where('enabled', 'in', [true, false]),
+        firestoreMod.limit(200),
       );
       const [configsSnap, settingsSnap] = await Promise.all([
-        getDocs(q),
-        getDoc(doc(db, 'siteSettings', 'general')),
+        firestoreMod.getDocs(q),
+        firestoreMod.getDoc(firestoreMod.doc(db, 'siteSettings', 'general')),
       ]);
+
+      if (!mountedRef.current) return;
 
       const map: Record<string, ToolConfig> = {};
       configsSnap.forEach((docSnap) => {
@@ -224,20 +177,88 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.warn('Could not load live tool configs:', error);
     } finally {
-      setConfigsLoaded(true);
+      if (mountedRef.current) {
+        setConfigsLoaded(true);
+      }
     }
   }, []);
 
-  useEffect(() => {
-    void refreshConfigs();
+  // Lazily bootstrap Firebase Auth listener + Firestore configs on demand (e.g. when /admin opens)
+  const ensureFirebase = useCallback(async () => {
+    if (!initPromiseRef.current) {
+      initPromiseRef.current = (async () => {
+        try {
+          const { auth, db, authMod, firestoreMod } = await loadFirebase();
+          if (!mountedRef.current) return;
+
+          if (!authUnsubRef.current) {
+            authUnsubRef.current = authMod.onAuthStateChanged(auth, async (nextUser) => {
+              if (!mountedRef.current) return;
+              setUser(nextUser);
+              if (!nextUser) {
+                setIsAdmin(false);
+                setAdminCheckLoading(false);
+                setAuthReady(true);
+                return;
+              }
+
+              const isVerifiedBootstrapped =
+                nextUser.emailVerified &&
+                typeof nextUser.email === 'string' &&
+                nextUser.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+
+              if (isVerifiedBootstrapped) {
+                setIsAdmin(true);
+                setAdminCheckLoading(false);
+                setAuthReady(true);
+                return;
+              }
+
+              if (!nextUser.emailVerified) {
+                setIsAdmin(false);
+                setAdminCheckLoading(false);
+                setAuthReady(true);
+                return;
+              }
+
+              setAdminCheckLoading(true);
+              try {
+                const snap = await firestoreMod.getDoc(firestoreMod.doc(db, 'admins', nextUser.uid));
+                if (mountedRef.current) setIsAdmin(snap.exists());
+              } catch {
+                if (mountedRef.current) setIsAdmin(false);
+              } finally {
+                if (mountedRef.current) {
+                  setAdminCheckLoading(false);
+                  setAuthReady(true);
+                }
+              }
+            });
+          }
+
+          await refreshConfigs();
+        } catch (error) {
+          initPromiseRef.current = null;
+          if (mountedRef.current) {
+            setAuthReady(true);
+            setConfigsLoaded(true);
+          }
+          console.warn('Could not initialize Firebase:', error);
+        }
+      })();
+    }
+    return initPromiseRef.current;
   }, [refreshConfigs]);
 
   const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
-  }, []);
+    await ensureFirebase();
+    const { auth, googleProvider, authMod } = await loadFirebase();
+    await authMod.signInWithPopup(auth, googleProvider);
+  }, [ensureFirebase]);
 
   const signOutAdmin = useCallback(async () => {
-    await signOut(auth);
+    const { auth, authMod } = await loadFirebase();
+    await authMod.signOut(auth);
   }, []);
 
   const getToolConfig = useCallback(
@@ -255,28 +276,29 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
 
   const saveToolConfig = useCallback(
     async (input: SaveToolConfigInput) => {
+      const { auth, db, firestoreMod } = await loadFirebase();
       const currentUser = auth.currentUser;
       if (!currentUser || !isAdmin) {
         throw new Error('Admin login required.');
       }
 
       const clean = sanitizeToolConfig(input);
-      const docRef = doc(db, 'toolConfigs', clean.toolSlug);
+      const docRef = firestoreMod.doc(db, 'toolConfigs', clean.toolSlug);
       const existingCfg = toolConfigs[clean.toolSlug];
 
       try {
         if (existingCfg) {
-          await updateDoc(docRef, {
+          await firestoreMod.updateDoc(docRef, {
             enabled: clean.enabled,
             tutorialVideoUrl: clean.tutorialVideoUrl,
             tutorialTitle: clean.tutorialTitle,
             tutorialDuration: clean.tutorialDuration,
             tutorialNote: clean.tutorialNote,
             updatedBy: currentUser.uid,
-            updatedAt: serverTimestamp(),
+            updatedAt: firestoreMod.serverTimestamp(),
           });
         } else {
-          await setDoc(docRef, {
+          await firestoreMod.setDoc(docRef, {
             toolSlug: clean.toolSlug,
             enabled: clean.enabled,
             tutorialVideoUrl: clean.tutorialVideoUrl,
@@ -284,7 +306,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             tutorialDuration: clean.tutorialDuration,
             tutorialNote: clean.tutorialNote,
             updatedBy: currentUser.uid,
-            updatedAt: serverTimestamp(),
+            updatedAt: firestoreMod.serverTimestamp(),
           });
         }
         setToolConfigs((prev) => ({ ...prev, [clean.toolSlug]: clean }));
@@ -301,12 +323,13 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
 
   const deleteToolConfig = useCallback(
     async (toolSlug: string) => {
+      const { auth, db, firestoreMod } = await loadFirebase();
       const currentUser = auth.currentUser;
       if (!currentUser || !isAdmin) {
         throw new Error('Admin login required.');
       }
       try {
-        await deleteDoc(doc(db, 'toolConfigs', toolSlug));
+        await firestoreMod.deleteDoc(firestoreMod.doc(db, 'toolConfigs', toolSlug));
         setToolConfigs((prev) => {
           const next = { ...prev };
           delete next[toolSlug];
@@ -321,6 +344,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
 
   const saveSiteSettings = useCallback(
     async (settings: SiteSettings) => {
+      const { auth, db, firestoreMod } = await loadFirebase();
       const currentUser = auth.currentUser;
       if (!currentUser || !isAdmin) {
         throw new Error('Admin login required.');
@@ -334,24 +358,24 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
         showQuickGuideWhenNoVideo: Boolean(settings.showQuickGuideWhenNoVideo),
       };
 
-      const docRef = doc(db, 'siteSettings', 'general');
+      const docRef = firestoreMod.doc(db, 'siteSettings', 'general');
       try {
-        const snap = await getDoc(docRef);
+        const snap = await firestoreMod.getDoc(docRef);
         if (snap.exists()) {
-          await updateDoc(docRef, {
+          await firestoreMod.updateDoc(docRef, {
             announcementEnabled: clean.announcementEnabled,
             announcementText: clean.announcementText,
             showQuickGuideWhenNoVideo: clean.showQuickGuideWhenNoVideo,
             updatedBy: currentUser.uid,
-            updatedAt: serverTimestamp(),
+            updatedAt: firestoreMod.serverTimestamp(),
           });
         } else {
-          await setDoc(docRef, {
+          await firestoreMod.setDoc(docRef, {
             announcementEnabled: clean.announcementEnabled,
             announcementText: clean.announcementText,
             showQuickGuideWhenNoVideo: clean.showQuickGuideWhenNoVideo,
             updatedBy: currentUser.uid,
-            updatedAt: serverTimestamp(),
+            updatedAt: firestoreMod.serverTimestamp(),
           });
         }
         setSiteSettings(clean);
@@ -371,6 +395,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       configsLoaded,
       toolConfigs,
       siteSettings,
+      ensureFirebase,
       signInWithGoogle,
       signOutAdmin,
       getToolConfig,
@@ -388,6 +413,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       configsLoaded,
       toolConfigs,
       siteSettings,
+      ensureFirebase,
       signInWithGoogle,
       signOutAdmin,
       getToolConfig,
@@ -413,3 +439,4 @@ export function usePlatform() {
   }
   return ctx;
 }
+

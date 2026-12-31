@@ -43,6 +43,7 @@ export function AdminPage() {
     adminCheckLoading,
     toolConfigs,
     siteSettings,
+    ensureFirebase,
     signInWithGoogle,
     signOutAdmin,
     saveToolConfig,
@@ -80,7 +81,8 @@ export function AdminPage() {
 
   useEffect(() => {
     applySeo(STATIC_PAGE_SEO['/admin']);
-  }, []);
+    void ensureFirebase();
+  }, [ensureFirebase]);
 
   useEffect(() => {
     setAnnouncementEnabled(siteSettings.announcementEnabled);

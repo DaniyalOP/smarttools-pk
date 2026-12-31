@@ -722,9 +722,9 @@ export function ResumeBuilderTool() {
 // 3. Signature Maker & Transparent Stamp
 // ============================================================================
 const SIG_FONTS = [
-  { id: 'Great Vibes', label: 'Classic Cursive' },
-  { id: 'Dancing Script', label: 'Modern Script' },
-  { id: 'Caveat', label: 'Natural Pen' },
+  { id: 'Great Vibes', label: 'Classic Cursive', weight: 400 },
+  { id: 'Dancing Script', label: 'Modern Script', weight: 600 },
+  { id: 'Caveat', label: 'Natural Pen', weight: 600 },
 ];
 
 const SIGNATURE_FONTS_HREF =
@@ -736,20 +736,47 @@ export function SignatureMakerTool() {
   const [penWidth, setPenWidth] = useState(3);
   const [typedName, setTypedName] = useState('Daniyal Khan');
   const [sigFont, setSigFont] = useState(SIG_FONTS[0].id);
+  const [fontsLoaded, setFontsLoaded] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
 
   // Lazy-load cursive signature fonts ONLY on the Signature Maker page
   useEffect(() => {
+    let active = true;
     const id = 'smarttools-signature-fonts';
-    if (!document.getElementById(id)) {
+
+    const warmFonts = () => {
+      if (!document.fonts?.load) {
+        if (active) setFontsLoaded(true);
+        return;
+      }
+      Promise.allSettled(
+        SIG_FONTS.map((f) => document.fonts.load(`${f.weight} 92px "${f.id}"`)),
+      ).then(() => {
+        if (active) setFontsLoaded(true);
+      });
+    };
+
+    const existing = document.getElementById(id) as HTMLLinkElement | null;
+    if (existing) {
+      if (existing.sheet) {
+        warmFonts();
+      } else {
+        existing.addEventListener('load', warmFonts, { once: true });
+      }
+    } else {
       const link = document.createElement('link');
       link.id = id;
       link.rel = 'stylesheet';
       link.href = SIGNATURE_FONTS_HREF;
+      link.addEventListener('load', warmFonts, { once: true });
       document.head.appendChild(link);
     }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const renderTyped = () => {
@@ -757,27 +784,32 @@ export function SignatureMakerTool() {
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const activeFont = SIG_FONTS.find((f) => f.id === sigFont) ?? SIG_FONTS[0];
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.fillStyle = penColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `600 92px "${sigFont}", cursive`;
+    ctx.font = `${activeFont.weight} 92px "${activeFont.id}", cursive`;
     ctx.fillText(typedName || 'Signature', c.width / 2, c.height / 2);
   };
 
   useEffect(() => {
-    if (mode === 'type') {
-      let active = true;
-      document.fonts.ready.then(() => {
-        if (active) renderTyped();
-      });
-      renderTyped();
-      return () => {
-        active = false;
-      };
+    if (mode !== 'type') return undefined;
+    let active = true;
+    const activeFont = SIG_FONTS.find((f) => f.id === sigFont) ?? SIG_FONTS[0];
+    renderTyped();
+    if (document.fonts?.load) {
+      document.fonts
+        .load(`${activeFont.weight} 92px "${activeFont.id}"`)
+        .then(() => {
+          if (active) renderTyped();
+        })
+        .catch(() => {});
     }
-    return undefined;
-  }, [mode, typedName, sigFont, penColor]);
+    return () => {
+      active = false;
+    };
+  }, [mode, typedName, sigFont, penColor, fontsLoaded]);
 
   const clearCanvas = () => {
     const c = canvasRef.current;
@@ -838,33 +870,72 @@ export function SignatureMakerTool() {
         </button>
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-4 rounded-xl border border-slate-200 dark:border-[#222B38] bg-slate-50 dark:bg-[#11161D] p-4">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Ink:</span>
-          {['#0f172a', '#1d4ed8', '#059669', '#dc2626'].map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setPenColor(c)}
-              className={`h-7 w-7 rounded-full border-2 cursor-pointer ${penColor === c ? 'border-emerald-500 scale-110' : 'border-slate-300'}`}
-              style={{ backgroundColor: c }}
-              aria-label={`Ink color ${c}`}
+      <div className="space-y-4 rounded-xl border border-slate-200 dark:border-[#222B38] bg-slate-50 dark:bg-[#11161D] p-4">
+        <div className="grid sm:grid-cols-2 gap-4 items-center">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Ink:</span>
+            {['#0f172a', '#1d4ed8', '#059669', '#dc2626'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setPenColor(c)}
+                className={`h-7 w-7 rounded-full border-2 cursor-pointer ${penColor === c ? 'border-emerald-500 scale-110' : 'border-slate-300'}`}
+                style={{ backgroundColor: c }}
+                aria-label={`Ink color ${c}`}
+              />
+            ))}
+          </div>
+
+          {mode === 'draw' ? (
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">Thickness: {penWidth}px</span>
+              <input type="range" min={1} max={10} value={penWidth} onChange={(e) => setPenWidth(Number(e.target.value))} className="w-full accent-emerald-600" />
+            </div>
+          ) : (
+            <input
+              placeholder="Type your name"
+              value={typedName}
+              onChange={(e) => setTypedName(e.target.value)}
+              className={inputCls}
+              aria-label="Typed signature name"
             />
-          ))}
+          )}
         </div>
 
-        {mode === 'draw' ? (
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">Thickness: {penWidth}px</span>
-            <input type="range" min={1} max={10} value={penWidth} onChange={(e) => setPenWidth(Number(e.target.value))} className="w-full accent-emerald-600" />
+        {mode === 'type' && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label="Signature style">
+            {SIG_FONTS.map((f) => {
+              const selected = sigFont === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setSigFont(f.id)}
+                  className={`rounded-xl border px-3 py-2.5 text-center transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-emerald-500 bg-white dark:bg-[#0d131a] ring-2 ring-emerald-500/30'
+                      : 'border-slate-200 dark:border-[#2a3443] bg-white/70 dark:bg-[#0d131a]/60 hover:border-emerald-400/60'
+                  }`}
+                >
+                  <span
+                    className="block truncate text-2xl sm:text-3xl leading-tight"
+                    style={{
+                      fontFamily: `"${f.id}", cursive`,
+                      fontWeight: f.weight,
+                      color: penColor === '#0f172a' ? undefined : penColor,
+                    }}
+                  >
+                    {typedName.trim() || 'Your Name'}
+                  </span>
+                  <span className="mt-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {f.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        ) : (
-          <>
-            <input placeholder="Type your name" value={typedName} onChange={(e) => setTypedName(e.target.value)} className={inputCls} />
-            <select value={sigFont} onChange={(e) => setSigFont(e.target.value)} className={inputCls}>
-              {SIG_FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-            </select>
-          </>
         )}
       </div>
 
