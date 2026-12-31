@@ -43,14 +43,17 @@ export function ToolCard({ tool, showCategory = true }: { tool: ToolDefinition; 
         </p>
       </div>
 
-      {(showCategory || tool.status !== 'live') && (
+      {(showCategory || tool.status !== 'live' || tool.badge === 'device') && (
         <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300/80 truncate">
           {showCategory && category && <span className="truncate">{category.shortName}</span>}
-          {showCategory && category && tool.status !== 'live' && <span aria-hidden="true">·</span>}
+          {showCategory && category && (tool.status !== 'live' || tool.badge === 'device') && <span aria-hidden="true">·</span>}
+          {tool.badge === 'device' && (
+            <span className="text-emerald-600 dark:text-emerald-300 font-bold">On device</span>
+          )}
           {tool.status === 'coming-soon' && (
             <span className="text-amber-600 dark:text-amber-300 font-bold">Soon</span>
           )}
-          {tool.status === 'limited' && (
+          {tool.status === 'limited' && tool.badge !== 'device' && (
             <span className="text-emerald-600 dark:text-emerald-300 font-bold">Local</span>
           )}
         </div>

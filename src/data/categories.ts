@@ -109,6 +109,15 @@ export const CATEGORIES: CategoryDefinition[] = [
     iconName: 'FolderArchive',
     accent: 'text-sky-600 dark:text-sky-400',
   },
+  {
+    slug: 'data-tools',
+    name: 'Data',
+    shortName: 'Data',
+    description: 'Clean, deduplicate, standardize, and export CSV, JSON, and TSV spreadsheets directly on your device with zero uploads.',
+    metaDescription: 'Free on-device data tools to clean CSV, JSON, and TSV files, remove duplicates, fix spaces, standardize dates, and validate emails.',
+    iconName: 'Database',
+    accent: 'text-cyan-600 dark:text-cyan-400',
+  },
 ];
 
 export function getCategoryBySlug(slug: string): CategoryDefinition | undefined {

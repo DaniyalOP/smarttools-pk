@@ -302,6 +302,7 @@ export function HomePage() {
                     { to: '/tools/passport-photo-maker', label: 'Passport Photo', icon: Camera, cls: 'btn-3d-sky' },
                     { to: '/tools/signature-maker', label: 'Signature PNG', icon: PenTool, cls: 'border border-pink-300 bg-gradient-to-b from-pink-400 to-rose-600 text-white shadow-[0_3.5px_0_#9f1239,0_6px_14px_-5px_rgba(236,72,153,0.5)] hover:brightness-105' },
                     { to: '/tools/whatsapp-link-generator', label: 'WhatsApp QR', icon: MessageCircle, cls: 'border border-lime-300 bg-gradient-to-b from-lime-400 to-green-600 text-slate-950 shadow-[0_3.5px_0_#15803d,0_6px_14px_-5px_rgba(132,204,22,0.5)] hover:brightness-105' },
+                    { to: '/smart-data-cleaner', label: 'Data Cleaner', icon: FileSpreadsheet, cls: 'border border-cyan-300 bg-gradient-to-b from-cyan-400 to-teal-600 text-white shadow-[0_3.5px_0_#0e7490,0_6px_14px_-5px_rgba(6,182,212,0.5)] hover:brightness-105' },
                   ].map(({ to, label, icon: ChipIcon, cls }) => (
                     <Link
                       key={to}
@@ -333,7 +334,7 @@ export function HomePage() {
                     <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">Live utilities</div>
                   </div>
                   <div>
-                    <div className="text-xl sm:text-2xl font-extrabold tabular-nums text-amber-400">12</div>
+                    <div className="text-xl sm:text-2xl font-extrabold tabular-nums text-amber-400">{CATEGORIES.length}</div>
                     <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">Categories</div>
                   </div>
                   <div>

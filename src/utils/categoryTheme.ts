@@ -119,6 +119,15 @@ export const CATEGORY_VISUALS: Record<CategorySlug, CategoryVisualTheme> = {
     neonGlow: 'rgba(59, 130, 246, 0.38)',
     neonBottom: '#2563eb',
   },
+  'data-tools': {
+    iconBoxBg: 'bg-gradient-to-br from-cyan-400 via-teal-500 to-emerald-600',
+    iconShadow: '0 4px 0 #0e7490, 0 8px 16px -4px rgba(6,182,212,0.65), inset 0 1px 0 rgba(255,255,255,0.45)',
+    countColor: 'text-cyan-600 dark:text-cyan-300',
+    cardBg: 'bg-gradient-to-b from-cyan-50/90 to-white dark:from-[#0b272e] dark:to-[#081b20]',
+    cardBorder: 'border-cyan-400/75 dark:border-cyan-400/60',
+    neonGlow: 'rgba(6, 182, 212, 0.42)',
+    neonBottom: '#0891b2',
+  },
 };
 
 export function getCategoryVisual(slug: CategorySlug): CategoryVisualTheme {

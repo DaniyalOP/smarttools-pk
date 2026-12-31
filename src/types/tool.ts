@@ -10,7 +10,8 @@ export type CategorySlug =
   | 'seo-tools'
   | 'audio-tools'
   | 'video-tools'
-  | 'file-tools';
+  | 'file-tools'
+  | 'data-tools';
 
 export type ToolStatus = 'live' | 'coming-soon' | 'limited';
 
@@ -27,6 +28,7 @@ export type ToolSuite =
   | 'audio'
   | 'video'
   | 'file'
+  | 'data'
   | 'pro';
 
 export interface ToolFaq {
@@ -59,6 +61,7 @@ export interface ToolDefinition {
   popular?: boolean;
   recentlyAdded?: boolean;
   status: ToolStatus;
+  badge?: 'device';
   limitationNote?: string;
   maxFileSizeMB?: number;
   acceptedTypes?: string;

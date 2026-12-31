@@ -2162,6 +2162,57 @@ export const TOOLS: ToolDefinition[] = [
     acceptedTypes: 'image/jpeg,image/png,image/webp',
     faqs: makeDefaultFaqs('Social Media Resizer'),
   },
+  {
+    slug: 'smart-data-cleaner',
+    name: 'Smart Data Cleaner',
+    shortDescription: 'Clean CSV, JSON & TSV files on your device: fix duplicates, blanks, spaces, dates & emails.',
+    description: 'Upload or paste CSV, JSON, or TSV data to automatically detect duplicates, empty rows/cells, extra whitespace, inconsistent dates, and malformed emails. Apply one-click fixes, preview changes live, undo anytime, and export clean CSV or JSON — 100% on your device with zero uploads.',
+    metaTitle: 'Smart Data Cleaner (CSV, JSON, TSV) – Free On-Device Tool | SmartTools PK',
+    metaDescription: 'Clean messy CSV, JSON, and TSV spreadsheets locally in your browser. Remove duplicates, fix extra spaces, standardize dates, validate emails, and export cleanly. Max 10 MB, nothing uploaded.',
+    category: 'data-tools',
+    secondaryCategories: ['file-tools'],
+    suite: 'data',
+    badge: 'device',
+    keywords: [
+      'smart data cleaner',
+      'csv cleaner',
+      'json cleaner',
+      'tsv cleaner',
+      'remove duplicates',
+      'clean spreadsheet',
+      'standardize dates',
+      'email validator',
+      'trim spaces',
+      'data scrubbing',
+    ],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    maxFileSizeMB: 10,
+    acceptedTypes: '.csv,.json,.tsv,text/csv,application/json,text/tab-separated-values',
+    faqs: [
+      {
+        question: 'What is the maximum file size supported?',
+        answer: 'Smart Data Cleaner accepts files up to 10 MB directly in your browser so parsing, issue scanning, and live preview stay fast on both laptops and mobile devices.',
+      },
+      {
+        question: 'Which file formats can I upload or paste?',
+        answer: 'You can upload or paste CSV (.csv), JSON (.json), and TSV (.tsv) data. JSON can be an array of objects, an array of arrays, or an object containing a data array.',
+      },
+      {
+        question: 'Is my original file modified?',
+        answer: 'No. Your original file on your device is completely untouched. All cleaning happens on an in-memory copy inside your browser, and you can undo or reset back to the original snapshot at any time.',
+      },
+      {
+        question: 'Is any of my data uploaded to a server?',
+        answer: 'No. Smart Data Cleaner runs 100% client-side using PapaParse and JSON.parse. Nothing is uploaded, stored, or logged anywhere outside your own device.',
+      },
+      {
+        question: 'What formats can I export after cleaning?',
+        answer: 'Once you finish reviewing and fixing issues, you can download your cleaned dataset as either a standard CSV file or a formatted JSON file with one click.',
+      },
+    ],
+  },
 ];
 
 export function getToolBySlug(slug: string): ToolDefinition | undefined {
