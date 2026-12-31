@@ -2,19 +2,16 @@ import { ArrowLeft, ChevronRight, Home, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { getCategoryBySlug } from '../../data/categories';
-import { getToolsByCategory } from '../../data/tools';
 import type { ToolDefinition } from '../../types/tool';
+import { buildToolSeoContent, getRelatedToolsForTool } from '../../utils/toolContent';
 import { StatusBanner } from './StatusBanner';
 import { ToolCard } from './ToolCard';
 import { ToolTutorialSection } from './ToolTutorialSection';
 
 export function ToolPageShell({ tool, children }: { tool: ToolDefinition; children: ReactNode }) {
   const category = getCategoryBySlug(tool.category);
-  const related = category
-    ? getToolsByCategory(category.slug)
-        .filter((t) => t.slug !== tool.slug && !t.canonicalSlug)
-        .slice(0, 4)
-    : [];
+  const seoContent = buildToolSeoContent(tool);
+  const related = getRelatedToolsForTool(tool, 4);
 
   return (
     <div className="mx-auto max-w-6xl px-3 sm:px-6 lg:px-8 py-4 sm:py-7">
@@ -50,7 +47,7 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
           </h1>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            Private · In-Browser
+            {tool.suite === 'ai' ? 'AI · Deleted in 60s' : 'Private · In-Browser'}
           </span>
         </div>
         <p className="mt-1 max-w-2xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-snug line-clamp-2 sm:line-clamp-none">
@@ -104,24 +101,43 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
         <ToolTutorialSection tool={tool} />
       </div>
 
-      {/* About & FAQs */}
-      <section className="mt-12 grid gap-10 lg:grid-cols-5 border-t border-slate-200 dark:border-[#1B263B] pt-10">
-        <div className="lg:col-span-2">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-3">
-            About {tool.name}
-          </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            {tool.description}
-          </p>
+      {/* SEO Content Section (~200 words: What is, 3 Steps, 3 FAQs) */}
+      <article className="mt-12 grid gap-10 lg:grid-cols-5 border-t border-slate-200 dark:border-[#1B263B] pt-10">
+        <div className="lg:col-span-2 space-y-6">
+          <section>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2.5">
+              {seoContent.whatIsHeading}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {seoContent.whatIsParagraph}
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3">
+              {seoContent.howToHeading}
+            </h2>
+            <ol className="space-y-2.5">
+              {seoContent.steps.map((step, idx) => (
+                <li key={idx} className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    {idx + 1}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         </div>
-        <div className="lg:col-span-3">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
+
+        <section className="lg:col-span-3">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
             Frequently Asked Questions
           </h2>
           <div className="divide-y divide-slate-200 dark:divide-[#1B263B] border-y border-slate-200 dark:border-[#1B263B]">
-            {tool.faqs.map((faq) => (
-              <details key={faq.question} className="group py-3.5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-slate-900 dark:text-slate-100">
+            {seoContent.faqs.map((faq) => (
+              <details key={faq.question} className="group py-3.5" open>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
                   <span>{faq.question}</span>
                   <span className="text-slate-400 transition-transform group-open:rotate-45 text-lg leading-none">+</span>
                 </summary>
@@ -131,22 +147,22 @@ export function ToolPageShell({ tool, children }: { tool: ToolDefinition; childr
               </details>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      </article>
 
       {/* Related Tools */}
       {related.length > 0 && (
-        <section className="mt-12">
+        <section aria-labelledby="related-tools-heading" className="mt-12">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              More in {category?.name}
+            <h2 id="related-tools-heading" className="text-lg font-bold text-slate-900 dark:text-white">
+              Related Tools
             </h2>
             {category && (
               <Link
                 to={`/category/${category.slug}`}
-                className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap"
               >
-                View all
+                More in {category.name}
               </Link>
             )}
           </div>

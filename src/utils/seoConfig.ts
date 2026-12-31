@@ -1,4 +1,5 @@
 import type { CategoryDefinition, ToolDefinition } from '../types/tool';
+import { buildToolSeoContent } from './toolContent';
 
 export const SITE_URL = 'https://smarttools-pk-n1a7.vercel.app';
 export const SITE_NAME = 'SmartTools PK';
@@ -29,10 +30,22 @@ function trimToWord(str: string, maxLen: number): string {
 }
 
 /**
- * Normalizes a page title into the optimal 50-60 character SEO range
- * while always ending with " | SmartTools PK".
+ * Checks whether appending `extra` would duplicate key SEO words (online, free, tool, utility)
+ * already present in `base`.
  */
-export function fitTitle(rawTitle: string, fallbackKeyword = 'Free Online Tool'): string {
+function hasWordOverlap(base: string, extra: string): boolean {
+  const guarded = ['online', 'free', 'utilities', 'utility', 'tools', 'tool'];
+  const baseLower = base.toLowerCase();
+  const extraLower = extra.toLowerCase();
+  return guarded.some((w) => new RegExp(`\\b${w}\\b`).test(extraLower) && new RegExp(`\\b${w}\\b`).test(baseLower));
+}
+
+/**
+ * Normalizes a page title into the optimal 50-60 character SEO range
+ * while always ending with " | SmartTools PK" and never duplicating words like
+ * "Online ... Online" or "Free ... Free".
+ */
+export function fitTitle(rawTitle: string, fallbackKeyword = 'Fast Web Utility'): string {
   const suffix = ` | ${SITE_NAME}`;
   let base = cleanText(rawTitle)
     .replace(/\s*\|\s*SmartTools PK$/i, '')
@@ -43,7 +56,6 @@ export function fitTitle(rawTitle: string, fallbackKeyword = 'Free Online Tool')
   base = base.replace(/[\s,;:–—\-|&]+$/, '').trim();
 
   if (base.length + suffix.length > 60) {
-    // Prefer shortening after dash/colon first so the core tool name stays intact
     const maxBase = 60 - suffix.length;
     base = trimToWord(base, maxBase);
   }
@@ -53,28 +65,40 @@ export function fitTitle(rawTitle: string, fallbackKeyword = 'Free Online Tool')
     return candidate;
   }
 
-  // Enrich short titles naturally to stay within 50-60 chars
+  // Enrich short titles naturally without repeating words already in `base`
   const extras = [
     ` – ${fallbackKeyword}`,
     ' – Free Online Tool',
-    ' – Fast Free Utility',
+    ' – Fast Web Utility',
+    ' – Instant Browser App',
+    ' – Free Browser App',
+    ' – Fast Online App',
+    ' – Quick Web App',
+    ' – Fast & Private',
+    ' – Free Utility',
+    ' – Online App',
+    ' – Free App',
+    ' – Fast & Free',
+    ' – In Browser',
+    ' – Easy & Free',
     ' Online Tool',
-    ' – Free Online',
-    ' Free Online',
+    ' Fast App',
     ' Online',
     ' Free',
   ];
 
-  for (const extra of extras) {
+  const nonOverlapping = extras.filter((ex) => !hasWordOverlap(base, ex));
+
+  for (const extra of nonOverlapping) {
     const next = `${base}${extra}${suffix}`;
     if (next.length >= 50 && next.length <= 60) {
       return next;
     }
   }
 
-  // If still short, pick the closest enrichment that fits <= 60 chars
+  // Pick closest non-overlapping enrichment <= 60 chars
   let best = candidate;
-  for (const extra of extras) {
+  for (const extra of nonOverlapping) {
     const next = `${base}${extra}${suffix}`;
     if (next.length <= 60 && next.length > best.length) {
       best = next;
@@ -83,8 +107,9 @@ export function fitTitle(rawTitle: string, fallbackKeyword = 'Free Online Tool')
 
   if (best.length < 50) {
     const baseWithoutBrand = best.slice(0, -suffix.length);
-    const padPhrases = [' Fast & Private', ' for Browser', ' Online Utility', ' Tool'];
+    const padPhrases = [' – Fast & Private', ' in Your Browser', ' for Desktop & Mobile', ' Browser App', ' Web App'];
     for (const p of padPhrases) {
+      if (hasWordOverlap(baseWithoutBrand, p)) continue;
       const next = `${baseWithoutBrand}${p}${suffix}`;
       if (next.length >= 50 && next.length <= 60) return next;
       if (next.length <= 60 && next.length > best.length) best = next;
@@ -104,7 +129,6 @@ export function fitDescription(rawDesc: string, label?: string): string {
     desc = `Use ${label} free online on ${SITE_NAME} for fast, private browser-based processing.`;
   }
 
-  // Strip trailing ellipsis or stray punctuation before normalizing
   desc = desc.replace(/\s*\.\.\.$/, '').trim();
   if (desc && !/[.!?]$/.test(desc)) desc += '.';
 
@@ -117,7 +141,6 @@ export function fitDescription(rawDesc: string, label?: string): string {
     return `${trimmed}.`;
   }
 
-  // Append natural, non-repetitive CTA sentences until within 140-160 chars
   const additions = [
     ` Free, fast, and private in your browser on ${SITE_NAME}.`,
     ' Free, fast, and runs privately in your browser.',
@@ -140,7 +163,6 @@ export function fitDescription(rawDesc: string, label?: string): string {
     }
   }
 
-  // Build safely to land inside 140-160 chars
   const fallbackEnd = label
     ? ` Use ${label} free on ${SITE_NAME} — fast, private, and browser-based with no signup required.`
     : ` Fast, free, and private browser-based processing on ${SITE_NAME} with no signup required.`;
@@ -154,21 +176,21 @@ export function fitDescription(rawDesc: string, label?: string): string {
 }
 
 const SUITE_KEYWORD: Record<string, string> = {
-  image: 'Free Image Tool',
-  pdf: 'Free PDF Tool',
-  text: 'Free Text Tool',
-  developer: 'Free Dev Tool',
-  calculator: 'Free Calculator',
+  image: 'Fast Image App',
+  pdf: 'Fast PDF Utility',
+  text: 'Fast Text Utility',
+  developer: 'Fast Dev Utility',
+  calculator: 'Instant Calculator',
   unit: 'Unit Converter',
-  color: 'Free Color Tool',
-  generator: 'Free Generator',
-  seo: 'Free SEO Tool',
-  audio: 'Free Audio Tool',
-  video: 'Free Video Tool',
-  file: 'Free File Tool',
-  data: 'Free Data Tool',
-  ai: 'AI Photo Tool',
-  pro: 'Free Online Tool',
+  color: 'Color Design App',
+  generator: 'Fast Generator',
+  seo: 'Fast SEO Utility',
+  audio: 'Fast Audio App',
+  video: 'Fast Video App',
+  file: 'Fast File Utility',
+  data: 'Data Cleaner App',
+  ai: 'AI Photo Studio',
+  pro: 'Fast Web Utility',
 };
 
 const SUITE_SCHEMA_CAT: Record<string, string> = {
@@ -189,35 +211,71 @@ const SUITE_SCHEMA_CAT: Record<string, string> = {
   pro: 'BusinessApplication',
 };
 
+const CATEGORY_TITLE_MAP: Record<string, string> = {
+  'image-tools': 'Image Tools – Free Online Converters | SmartTools PK',
+  'pdf-tools': 'PDF Tools – Free Online PDF Utilities | SmartTools PK',
+  'text-tools': 'Text Tools – Free Online Formatters | SmartTools PK',
+  'developer-tools': 'Developer Tools – Free Web Utilities | SmartTools PK',
+  'calculator-tools': 'Calculator Tools – Free Online Math | SmartTools PK',
+  'unit-conversion': 'Unit Conversion – Free Online Charts | SmartTools PK',
+  'color-tools': 'Color Tools – Free Online Palettes | SmartTools PK',
+  'generator-tools': 'Generator Tools – Free Web Creators | SmartTools PK',
+  'seo-tools': 'SEO Tools – Free Online SEO Utilities | SmartTools PK',
+  'audio-tools': 'Audio Tools – Free Online MP3 & TTS | SmartTools PK',
+  'video-tools': 'Video Tools – Free Online Converters | SmartTools PK',
+  'file-tools': 'File Tools – Free Online Utilities | SmartTools PK',
+  'data-tools': 'Data Tools – Free Online Data Cleaners | SmartTools PK',
+  'ai-studio': 'AI Studio – Smart Online Photo Tools | SmartTools PK',
+};
+
 export function buildToolSeo(tool: ToolDefinition): RouteSeoData {
   const canonicalSlug = tool.canonicalSlug || tool.slug;
   const canonicalPath = `/tools/${canonicalSlug}`;
   const fullUrl = `${SITE_URL}${canonicalPath}`;
-  const keyword = SUITE_KEYWORD[tool.suite] || 'Free Online Tool';
+  const keyword = SUITE_KEYWORD[tool.suite] || 'Fast Web Utility';
   const rawTitle = tool.metaTitle || `${tool.name} – ${keyword}`;
   const title = fitTitle(rawTitle, keyword);
   const rawDesc = tool.metaDescription || tool.shortDescription || tool.description;
   const description = fitDescription(rawDesc, tool.name);
+  const content = buildToolSeoContent(tool);
+
+  // Combined Schema.org @graph with both SoftwareApplication and FAQPage
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'SoftwareApplication',
+        name: tool.name,
+        url: fullUrl,
+        image: OG_IMAGE_URL,
+        applicationCategory: SUITE_SCHEMA_CAT[tool.suite] || 'UtilitiesApplication',
+        operatingSystem: 'All',
+        description,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: content.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+    ],
+  };
 
   return {
     title,
     description,
     canonicalPath,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'SoftwareApplication',
-      name: tool.name,
-      url: fullUrl,
-      image: OG_IMAGE_URL,
-      applicationCategory: SUITE_SCHEMA_CAT[tool.suite] || 'UtilitiesApplication',
-      operatingSystem: 'All',
-      description,
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
-      },
-    },
+    jsonLd,
   };
 }
 
@@ -225,7 +283,9 @@ export function buildCategorySeo(category: CategoryDefinition, toolCount?: numbe
   const canonicalPath = `/category/${category.slug}`;
   const fullUrl = `${SITE_URL}${canonicalPath}`;
   const displayName = category.name.replace(/[^\w\s&/+.-]/g, '').trim();
-  const title = fitTitle(`${displayName} – Free Online Utilities`, 'Free Tools');
+  const title =
+    CATEGORY_TITLE_MAP[category.slug] ||
+    fitTitle(`${displayName} – Free Utilities`, 'Browser Apps');
   const baseDesc = toolCount
     ? `Explore ${toolCount} free ${displayName.toLowerCase()} on ${SITE_NAME}. ${category.metaDescription}`
     : category.metaDescription;

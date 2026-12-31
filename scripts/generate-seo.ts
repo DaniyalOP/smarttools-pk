@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { CATEGORIES } from '../src/data/categories';
+import { CATEGORIES, getCategoryBySlug } from '../src/data/categories';
+import { HOMEPAGE_FAQS } from '../src/data/faqs';
 import { getPrimaryUniqueTools, getToolBySlug, getToolsByCategory, TOOLS } from '../src/data/tools';
+import type { CategoryDefinition, ToolDefinition } from '../src/types/tool';
 import {
   buildCategorySeo,
   buildToolSeo,
@@ -16,6 +18,7 @@ import {
   STATIC_PAGE_SEO,
   toAbsoluteUrl,
 } from '../src/utils/seoConfig';
+import { buildToolSeoContent, getRelatedToolsForTool } from '../src/utils/toolContent';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -98,7 +101,6 @@ function generateSitemapXml(): number {
     { loc: `${SITE_URL}/disclaimer`, priority: '0.5', changefreq: 'monthly' },
   ];
 
-  // Ensure strictly unique URLs
   const seen = new Set<string>();
   const uniqueEntries = entries.filter((e) => {
     if (seen.has(e.loc)) return false;
@@ -120,6 +122,204 @@ function generateSitemapXml(): number {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
   fs.writeFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), xmlLines.join('\n'), 'utf8');
   return uniqueEntries.length;
+}
+
+// --- Static Semantic HTML Shell Helpers (visible BEFORE JavaScript loads) ---
+
+function wrapPageShell(innerHtml: string): string {
+  const navLinks = [
+    `<a href="/" class="font-bold text-emerald-600 dark:text-emerald-400">${SITE_NAME}</a>`,
+    `<a href="/all-tools" class="hover:underline">All Tools</a>`,
+    `<a href="/categories" class="hover:underline">Categories</a>`,
+    `<a href="/about" class="hover:underline">About</a>`,
+    `<a href="/faq" class="hover:underline">FAQ</a>`,
+    `<a href="/contact" class="hover:underline">Contact</a>`,
+  ].join('');
+
+  const footerLinks = [
+    `<a href="/about" class="hover:underline">About</a>`,
+    `<a href="/contact" class="hover:underline">Contact</a>`,
+    `<a href="/faq" class="hover:underline">FAQ</a>`,
+    `<a href="/privacy" class="hover:underline">Privacy</a>`,
+    `<a href="/terms" class="hover:underline">Terms</a>`,
+    `<a href="/disclaimer" class="hover:underline">Disclaimer</a>`,
+  ].join(' · ');
+
+  return [
+    `<header class="border-b border-slate-200 dark:border-[#1B263B] px-4 py-3">`,
+    `<nav aria-label="Main navigation" class="mx-auto max-w-6xl flex flex-wrap items-center gap-4 text-sm">${navLinks}</nav>`,
+    `</header>`,
+    `<main class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">${innerHtml}</main>`,
+    `<footer class="border-t border-slate-200 dark:border-[#1B263B] px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">`,
+    `<p>${footerLinks}</p>`,
+    `<p class="mt-2">© ${new Date().getFullYear()} ${SITE_NAME}. Free, fast, privacy-first online tools.</p>`,
+    `</footer>`,
+  ].join('');
+}
+
+function renderHomeBody(): string {
+  const primaryTools = getPrimaryUniqueTools();
+  const popular = primaryTools.filter((t) => t.popular).slice(0, 12);
+  const catCards = CATEGORIES.map(
+    (c) =>
+      `<li><a href="/category/${escapeHtml(c.slug)}" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">${escapeHtml(c.name)}</a> — ${escapeHtml(c.description)}</li>`,
+  ).join('');
+  const popCards = popular
+    .map(
+      (t) =>
+        `<li><a href="/tools/${escapeHtml(t.slug)}" class="font-semibold hover:underline">${escapeHtml(t.name)}</a> — ${escapeHtml(t.shortDescription)}</li>`,
+    )
+    .join('');
+
+  return wrapPageShell(
+    `<section class="space-y-4">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight">SmartTools PK – ${primaryTools.length} Free Online Tools in One Place</h1>
+      <p class="max-w-3xl text-base text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(STATIC_PAGE_SEO['/'].description)}</p>
+      <p><a href="/all-tools" class="inline-block rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white">Explore All ${primaryTools.length} Tools</a></p>
+    </section>
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Popular Online Tools</h2>
+      <ul class="grid gap-2 sm:grid-cols-2 text-sm text-slate-600 dark:text-slate-300">${popCards}</ul>
+    </section>
+    <section class="space-y-3">
+      <h2 class="text-2xl font-bold">Browse ${CATEGORIES.length} Tool Categories</h2>
+      <ul class="grid gap-2 sm:grid-cols-2 text-sm text-slate-600 dark:text-slate-300">${catCards}</ul>
+    </section>`,
+  );
+}
+
+function renderAllToolsBody(): string {
+  const primaryTools = getPrimaryUniqueTools();
+  const listHtml = primaryTools
+    .map(
+      (t) =>
+        `<li><a href="/tools/${escapeHtml(t.slug)}" class="font-semibold hover:underline">${escapeHtml(t.name)}</a> — ${escapeHtml(t.shortDescription)}</li>`,
+    )
+    .join('');
+
+  return wrapPageShell(
+    `<section class="space-y-3">
+      <h1 class="text-3xl sm:text-4xl font-extrabold">All ${primaryTools.length} Free Online Tools</h1>
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(STATIC_PAGE_SEO['/all-tools'].description)}</p>
+    </section>
+    <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm text-slate-600 dark:text-slate-300">${listHtml}</ul>`,
+  );
+}
+
+function renderCategoriesBody(): string {
+  const items = CATEGORIES.map((c) => {
+    const count = getToolsByCategory(c.slug).filter((t) => !t.canonicalSlug).length;
+    return `<li><a href="/category/${escapeHtml(c.slug)}" class="text-lg font-bold text-emerald-600 dark:text-emerald-400 hover:underline">${escapeHtml(c.name)} (${count} tools)</a><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(c.description)}</p></li>`;
+  }).join('');
+
+  return wrapPageShell(
+    `<section class="space-y-3">
+      <h1 class="text-3xl sm:text-4xl font-extrabold">Browse ${CATEGORIES.length} Tool Categories</h1>
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(STATIC_PAGE_SEO['/categories'].description)}</p>
+    </section>
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">${items}</ul>`,
+  );
+}
+
+function renderCategoryBody(category: CategoryDefinition): string {
+  const tools = getToolsByCategory(category.slug).filter((t) => !t.canonicalSlug);
+  const items = tools
+    .map(
+      (t) =>
+        `<li><a href="/tools/${escapeHtml(t.slug)}" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">${escapeHtml(t.name)}</a><p class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(t.shortDescription)}</p></li>`,
+    )
+    .join('');
+
+  return wrapPageShell(
+    `<nav aria-label="Breadcrumb" class="text-xs text-slate-500"><a href="/">Home</a> &gt; <a href="/categories">Categories</a> &gt; <span>${escapeHtml(category.name)}</span></nav>
+    <header class="space-y-2">
+      <h1 class="text-3xl sm:text-4xl font-extrabold">${escapeHtml(category.name)}</h1>
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(category.description)}</p>
+    </header>
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${items}</ul>`,
+  );
+}
+
+function renderToolBody(tool: ToolDefinition): string {
+  const category = getCategoryBySlug(tool.category);
+  const content = buildToolSeoContent(tool);
+  const related = getRelatedToolsForTool(tool, 4);
+
+  const stepsHtml = content.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('');
+  const faqsHtml = content.faqs
+    .map(
+      (faq) =>
+        `<div class="space-y-1"><h3 class="text-sm font-semibold">${escapeHtml(faq.question)}</h3><p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(faq.answer)}</p></div>`,
+    )
+    .join('');
+  const relatedHtml = related
+    .map(
+      (t) =>
+        `<li><a href="/tools/${escapeHtml(t.slug)}" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">${escapeHtml(t.name)}</a> — ${escapeHtml(t.shortDescription)}</li>`,
+    )
+    .join('');
+
+  const crumbCategory = category
+    ? `<a href="/category/${escapeHtml(category.slug)}" class="hover:underline">${escapeHtml(category.name)}</a> &gt; `
+    : '';
+
+  return wrapPageShell(
+    `<nav aria-label="Breadcrumb" class="text-xs text-slate-500"><a href="/">Home</a> &gt; <a href="/all-tools">All Tools</a> &gt; ${crumbCategory}<span>${escapeHtml(tool.name)}</span></nav>
+    <header class="space-y-2">
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">${escapeHtml(tool.name)}</h1>
+      <p class="max-w-3xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(tool.shortDescription)}</p>
+    </header>
+    <article class="space-y-8 border-t border-slate-200 dark:border-[#1B263B] pt-8">
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">${escapeHtml(content.whatIsHeading)}</h2>
+        <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(content.whatIsParagraph)}</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">${escapeHtml(content.howToHeading)}</h2>
+        <ol class="list-decimal list-inside space-y-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${stepsHtml}</ol>
+      </section>
+      <section class="space-y-4">
+        <h2 class="text-xl font-bold">Frequently Asked Questions</h2>
+        <div class="space-y-4">${faqsHtml}</div>
+      </section>
+    </article>
+    <section class="space-y-3 border-t border-slate-200 dark:border-[#1B263B] pt-8">
+      <h2 class="text-xl font-bold">Related Tools</h2>
+      <ul class="grid gap-2 sm:grid-cols-2 text-sm text-slate-600 dark:text-slate-300">${relatedHtml}</ul>
+    </section>`,
+  );
+}
+
+function renderStaticBody(route: string): string {
+  const seo = STATIC_PAGE_SEO[route];
+  if (route === '/faq') {
+    const faqHtml = HOMEPAGE_FAQS.map(
+      (f) =>
+        `<div class="space-y-1"><h2 class="text-base font-bold">${escapeHtml(f.question)}</h2><p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(f.answer)}</p></div>`,
+    ).join('');
+    return wrapPageShell(
+      `<h1 class="text-3xl sm:text-4xl font-extrabold">Frequently Asked Questions</h1>
+      <p class="max-w-3xl text-sm text-slate-600 dark:text-slate-300">${escapeHtml(seo.description)}</p>
+      <div class="space-y-5">${faqHtml}</div>`,
+    );
+  }
+
+  const headings: Record<string, string> = {
+    '/about': 'About SmartTools PK',
+    '/contact': 'Contact SmartTools PK',
+    '/privacy': 'Privacy Policy',
+    '/terms': 'Terms of Service',
+    '/disclaimer': 'Disclaimer',
+    '/admin': 'Admin Dashboard',
+  };
+  const h1 = headings[route] || SITE_NAME;
+  return wrapPageShell(
+    `<section class="space-y-3">
+      <h1 class="text-3xl sm:text-4xl font-extrabold">${escapeHtml(h1)}</h1>
+      <p class="max-w-3xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(seo.description)}</p>
+      <p><a href="/" class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Back to Home</a> · <a href="/all-tools" class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Browse All Tools</a></p>
+    </section>`,
+  );
 }
 
 function buildSeoHeadTags(seo: RouteSeoData): string {
@@ -148,15 +348,12 @@ function buildSeoHeadTags(seo: RouteSeoData): string {
   ];
 
   if (seo.jsonLd) {
-    tags.push(
-      `<script type="application/ld+json">${JSON.stringify(seo.jsonLd)}</script>`,
-    );
+    tags.push(`<script type="application/ld+json">${JSON.stringify(seo.jsonLd)}</script>`);
   }
   return tags.join('\n    ');
 }
 
-function injectSeoIntoHtml(template: string, seo: RouteSeoData, bodyFallbackHtml?: string): string {
-  // Strip existing SEO tags managed by buildSeoHeadTags so there are ZERO duplicate tags
+function injectSeoIntoHtml(template: string, seo: RouteSeoData, bodyHtml: string): string {
   let html = template
     .replace(/<title>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\s+name="(?:description|robots|twitter:[^"]+)"[^>]*\/?>/gi, '')
@@ -166,21 +363,26 @@ function injectSeoIntoHtml(template: string, seo: RouteSeoData, bodyFallbackHtml
 
   const headBlock = buildSeoHeadTags(seo);
   html = html.replace(/<\/head>/i, `    ${headBlock}\n  </head>`);
-
-  if (bodyFallbackHtml) {
-    html = html.replace('<div id="root"></div>', `<div id="root">${bodyFallbackHtml}</div>`);
-  }
-
+  html = html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
   return html;
 }
 
-function writeRouteHtml(template: string, relativeFile: string, seo: RouteSeoData, bodyFallbackHtml?: string): void {
+function writeRouteHtml(template: string, relativeFile: string, seo: RouteSeoData, bodyHtml: string): void {
   const outPath = path.join(DIST_DIR, relativeFile);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, injectSeoIntoHtml(template, seo, bodyFallbackHtml), 'utf8');
+  fs.writeFileSync(outPath, injectSeoIntoHtml(template, seo, bodyHtml), 'utf8');
 }
 
-function prerenderDist(): { htmlFiles: number; titleMin: number; titleMax: number; descMin: number; descMax: number; duplicateTitles: number } {
+function prerenderDist(): {
+  htmlFiles: number;
+  titleMin: number;
+  titleMax: number;
+  descMin: number;
+  descMax: number;
+  duplicateTitles: number;
+  duplicateWordTitles: number;
+  minToolWords: number;
+} {
   const indexHtmlPath = path.join(DIST_DIR, 'index.html');
   if (!fs.existsSync(indexHtmlPath)) {
     throw new Error('dist/index.html not found. Run vite build before --prerender.');
@@ -192,6 +394,8 @@ function prerenderDist(): { htmlFiles: number; titleMin: number; titleMax: numbe
   let titleMax = 0;
   let descMin = 999;
   let descMax = 0;
+  let duplicateWordTitles = 0;
+  let minToolWords = 9999;
   const seenPrimaryTitles = new Map<string, string>();
   let duplicateTitles = 0;
 
@@ -202,6 +406,17 @@ function prerenderDist(): { htmlFiles: number; titleMin: number; titleMax: numbe
     if (tl > titleMax) titleMax = tl;
     if (dl < descMin) descMin = dl;
     if (dl > descMax) descMax = dl;
+    const base = seo.title.split('|')[0].toLowerCase();
+    const tokens = base.match(/\b(online|free|utilities|utility)\b/g) || [];
+    const seen = new Set<string>();
+    for (const tk of tokens) {
+      if (seen.has(tk)) {
+        duplicateWordTitles += 1;
+        console.warn(`[SEO WARN] Repeated word "${tk}" in ${label}: "${seo.title}"`);
+        break;
+      }
+      seen.add(tk);
+    }
     if (checkUnique) {
       if (seenPrimaryTitles.has(seo.title)) {
         duplicateTitles += 1;
@@ -212,31 +427,43 @@ function prerenderDist(): { htmlFiles: number; titleMin: number; titleMax: numbe
     }
   };
 
-  // 1. Static pages
-  const staticRoutes = ['/', '/all-tools', '/categories', '/about', '/contact', '/faq', '/privacy', '/terms', '/disclaimer', '/admin'];
-  for (const route of staticRoutes) {
+  // 1. Static pages (with full visible semantic HTML)
+  writeRouteHtml(template, 'index.html', STATIC_PAGE_SEO['/'], renderHomeBody());
+  trackStats('/', STATIC_PAGE_SEO['/']);
+  count += 1;
+
+  writeRouteHtml(template, 'all-tools/index.html', STATIC_PAGE_SEO['/all-tools'], renderAllToolsBody());
+  trackStats('/all-tools', STATIC_PAGE_SEO['/all-tools']);
+  count += 1;
+
+  writeRouteHtml(template, 'categories/index.html', STATIC_PAGE_SEO['/categories'], renderCategoriesBody());
+  trackStats('/categories', STATIC_PAGE_SEO['/categories']);
+  count += 1;
+
+  for (const route of ['/about', '/contact', '/faq', '/privacy', '/terms', '/disclaimer', '/admin']) {
     const seo = STATIC_PAGE_SEO[route];
     trackStats(route, seo);
-    const outFile = route === '/' ? 'index.html' : `${route.slice(1)}/index.html`;
-    writeRouteHtml(template, outFile, seo);
+    writeRouteHtml(template, `${route.slice(1)}/index.html`, seo, renderStaticBody(route));
     count += 1;
   }
 
   // 2. Category pages
   for (const category of CATEGORIES) {
-    const toolCount = getToolsByCategory(category.slug).length;
+    const toolCount = getToolsByCategory(category.slug).filter((t) => !t.canonicalSlug).length;
     const seo = buildCategorySeo(category, toolCount);
     trackStats(`/category/${category.slug}`, seo);
-    writeRouteHtml(template, `category/${category.slug}/index.html`, seo);
+    writeRouteHtml(template, `category/${category.slug}/index.html`, seo, renderCategoryBody(category));
     count += 1;
   }
 
   // 3. All tool pages (144 primary + 4 aliases pointing canonical to primary)
   for (const tool of TOOLS) {
     const seo = buildToolSeo(tool);
+    const content = buildToolSeoContent(tool);
+    if (content.wordCount < minToolWords) minToolWords = content.wordCount;
     const isAlias = Boolean(tool.canonicalSlug && tool.canonicalSlug !== tool.slug);
     trackStats(`/tools/${tool.slug}`, seo, !isAlias);
-    writeRouteHtml(template, `tools/${tool.slug}/index.html`, seo);
+    writeRouteHtml(template, `tools/${tool.slug}/index.html`, seo, renderToolBody(tool));
     count += 1;
   }
 
@@ -245,17 +472,17 @@ function prerenderDist(): { htmlFiles: number; titleMin: number; titleMax: numbe
     const tool = getToolBySlug(shortcutSlug);
     if (!tool) continue;
     const seo = buildToolSeo(tool);
-    writeRouteHtml(template, `${shortcutSlug}/index.html`, seo);
+    writeRouteHtml(template, `${shortcutSlug}/index.html`, seo, renderToolBody(tool));
     count += 1;
   }
 
-  // 5. Real HTTP 404 page (served natively by Vercel & Express with status 404)
+  // 5. Real HTTP 404 page
   const seo404 = STATIC_PAGE_SEO['/404'];
   const fallback404 = `<main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:3rem 1rem;text-align:center;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#090C10;color:#F3F6F9;"><div style="max-width:34rem;"><p style="font-family:monospace;font-size:0.875rem;font-weight:700;color:#10B981;margin:0 0 0.75rem;">404</p><h1 style="font-size:2.25rem;font-weight:800;margin:0 0 0.75rem;">Page Not Found</h1><p style="font-size:0.95rem;color:#94A3B8;line-height:1.6;margin:0 0 1.5rem;">We couldn’t find that page or tool on SmartTools PK.</p><a href="/" style="display:inline-block;background:#10B981;color:#052e16;font-weight:700;padding:0.7rem 1.4rem;border-radius:0.6rem;text-decoration:none;">Back to Home</a></div></main>`;
   writeRouteHtml(template, '404.html', seo404, fallback404);
   count += 1;
 
-  return { htmlFiles: count, titleMin, titleMax, descMin, descMax, duplicateTitles };
+  return { htmlFiles: count, titleMin, titleMax, descMin, descMax, duplicateTitles, duplicateWordTitles, minToolWords };
 }
 
 if (runSitemap) {
@@ -267,6 +494,6 @@ if (runSitemap) {
 if (runPrerender) {
   const stats = prerenderDist();
   console.log(
-    `[SEO] Pre-rendered ${stats.htmlFiles} static HTML pages (titles: ${stats.titleMin}-${stats.titleMax} chars, descriptions: ${stats.descMin}-${stats.descMax} chars, duplicates: ${stats.duplicateTitles})`,
+    `[SEO] Pre-rendered ${stats.htmlFiles} HTML pages | titles: ${stats.titleMin}-${stats.titleMax} chars | descs: ${stats.descMin}-${stats.descMax} chars | dupTitles: ${stats.duplicateTitles} | dupWords: ${stats.duplicateWordTitles} | minToolWords: ${stats.minToolWords}`,
   );
 }
