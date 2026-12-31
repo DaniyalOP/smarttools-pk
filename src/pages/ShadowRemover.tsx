@@ -487,11 +487,375 @@ function percentileFromSorted(arr: number[], pct: number): number {
 }
 
 /**
- * High-quality, physics-based shadow removal engine:
- * - "document": True multi-scale illumination division (turns shadowed paper crisp white with dark text)
- * - "hard": Strong per-channel RGB match to bright sunlit surroundings (ignores dark hair/clothes on border!)
- *           so hard cast shadows on walls, floors, and backdrops visibly blend away
- * - "balanced": Natural local-envelope shadow lift preserving skin tones and surface grain
+ * Fast binary mask dilation (separable horizontal + vertical box dilation).
+ */
+function dilateBinaryMask(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  const r = Math.max(0, Math.round(radius));
+  if (r === 0) return mask.slice();
+  const temp = new Uint8Array(w * h);
+  const out = new Uint8Array(w * h);
+
+  // Horizontal
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    let count = 0;
+    for (let x = 0; x <= Math.min(w - 1, r); x += 1) count += mask[row + x];
+    for (let x = 0; x < w; x += 1) {
+      temp[row + x] = count > 0 ? 1 : 0;
+      const outX = x - r;
+      const inX = x + r + 1;
+      if (outX >= 0) count -= mask[row + outX];
+      if (inX < w) count += mask[row + inX];
+    }
+  }
+
+  // Vertical
+  for (let x = 0; x < w; x += 1) {
+    let count = 0;
+    for (let y = 0; y <= Math.min(h - 1, r); y += 1) count += temp[y * w + x];
+    for (let y = 0; y < h; y += 1) {
+      out[y * w + x] = count > 0 ? 1 : 0;
+      const outY = y - r;
+      const inY = y + r + 1;
+      if (outY >= 0) count -= temp[outY * w + x];
+      if (inY < h) count += temp[inY * w + x];
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Lightweight deterministic zero-mean micro-noise for natural wall/floor grain matching.
+ */
+function grainNoise(x: number, y: number): number {
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  const u1 = ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  let m = Math.imul(x + 17, 668265263) + Math.imul(y + 31, 374761393);
+  m = Math.imul(m ^ (m >>> 13), 1274126177);
+  const u2 = ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+  // Triangular approx zero-mean in [-1, 1]
+  return u1 + u2 - 1;
+}
+
+interface PyramidLevel {
+  w: number;
+  h: number;
+  r: Float32Array;
+  g: Float32Array;
+  b: Float32Array;
+  /** 0 = pinned known background, 1 = hole/unknown, 2 = soft dark foreground rim */
+  kind: Uint8Array;
+}
+
+/**
+ * Multi-scale coarse-to-fine SOR Laplace harmonic inpainting (∇²I = 0).
+ * Seamlessly erases cast shadows on walls, floors, tables, and backdrops by
+ * interpolating true surrounding RGB background gradients with zero bright halo
+ * and zero double shadow silhouette.
+ */
+function harmonicShadowErase(
+  sourceCanvas: HTMLCanvasElement,
+  srcData: Uint8ClampedArray,
+  rawMaskCanvas: HTMLCanvasElement,
+  strength: number,
+  marginPx: number,
+  grainMatch: number,
+  extraBright: number,
+): { canvas: HTMLCanvasElement; liftPct: number } {
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const outCtx = outCanvas.getContext('2d');
+  if (!outCtx) return { canvas: sourceCanvas, liftPct: 0 };
+  const outImg = outCtx.createImageData(w, h);
+  const od = outImg.data;
+  od.set(srcData);
+
+  // Solve smooth harmonic field at up to 520px (fast on mobile, C∞ smooth inside shadow)
+  const scale = Math.min(1, 520 / Math.max(w, h));
+  const sw = Math.max(16, Math.round(w * scale));
+  const sh = Math.max(16, Math.round(h * scale));
+
+  const smallSrc = document.createElement('canvas');
+  smallSrc.width = sw;
+  smallSrc.height = sh;
+  const ssCtx = smallSrc.getContext('2d');
+  const smallMask = document.createElement('canvas');
+  smallMask.width = sw;
+  smallMask.height = sh;
+  const smCtx = smallMask.getContext('2d');
+  if (!ssCtx || !smCtx) return { canvas: outCanvas, liftPct: 0 };
+
+  ssCtx.drawImage(sourceCanvas, 0, 0, sw, sh);
+  smCtx.drawImage(rawMaskCanvas, 0, 0, sw, sh);
+  const sPixels = ssCtx.getImageData(0, 0, sw, sh).data;
+  const mPixels = smCtx.getImageData(0, 0, sw, sh).data;
+
+  const baseHole = new Uint8Array(sw * sh);
+  let rawHoleCount = 0;
+  for (let i = 0; i < sw * sh; i += 1) {
+    if (mPixels[i * 4 + 3] > 38) {
+      baseHole[i] = 1;
+      rawHoleCount += 1;
+    }
+  }
+  if (rawHoleCount === 0) return { canvas: outCanvas, liftPct: 0 };
+
+  // Expand slightly outside user brush strokes so sharp cast shadow edges are cleanly swallowed
+  const dilateSmall = clamp(Math.round(marginPx * scale * 0.85), 1, 12);
+  const hole = dilateBinaryMask(baseHole, sw, sh, dilateSmall);
+  const outerRing = dilateBinaryMask(hole, sw, sh, 5);
+
+  const r0 = new Float32Array(sw * sh);
+  const g0 = new Float32Array(sw * sh);
+  const b0 = new Float32Array(sw * sh);
+  const kind0 = new Uint8Array(sw * sh);
+  const rimLums: number[] = [];
+
+  for (let i = 0; i < sw * sh; i += 1) {
+    const p = i * 4;
+    const r = sPixels[p];
+    const g = sPixels[p + 1];
+    const b = sPixels[p + 2];
+    r0[i] = r;
+    g0[i] = g;
+    b0[i] = b;
+    if (hole[i] === 1) {
+      kind0[i] = 1;
+    } else if (outerRing[i] === 1) {
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      rimLums.push(lum);
+    }
+  }
+
+  // If mask covers literally every pixel, bail cleanly
+  let knownCount = 0;
+  for (let i = 0; i < sw * sh; i += 1) {
+    if (kind0[i] === 0) knownCount += 1;
+  }
+  if (knownCount < 8) return { canvas: outCanvas, liftPct: 0 };
+
+  // Ignore dark foreground objects (hair/shirt/shadow slivers) anywhere in the unmasked scene
+  // ONLY when the rim genuinely contains a bright sunlit background!
+  // Otherwise a black shirt touching the shadow edge would bleed right through a thin rim cushion.
+  rimLums.sort((a, b) => a - b);
+  const p20 = rimLums.length ? percentileFromSorted(rimLums, 0.2) : 0;
+  const p80 = rimLums.length ? percentileFromSorted(rimLums, 0.8) : 0;
+  const hasMixedRim = rimLums.length >= 24 && p80 > p20 * 1.35 && p80 > 90;
+  if (hasMixedRim) {
+    const darkCut = p80 * 0.62;
+    let keptPinned = 0;
+    const softCandidates: number[] = [];
+    for (let i = 0; i < sw * sh; i += 1) {
+      if (hole[i] === 0) {
+        const lum = 0.2126 * r0[i] + 0.7152 * g0[i] + 0.0722 * b0[i];
+        if (lum < darkCut) softCandidates.push(i);
+        else keptPinned += 1;
+      }
+    }
+    if (keptPinned >= Math.max(24, Math.floor(knownCount * 0.2))) {
+      for (const idx of softCandidates) kind0[idx] = 2;
+    }
+  }
+
+  // Estimate natural camera surface grain from clean bright outer rim pixels
+  let devSum = 0;
+  let devCnt = 0;
+  for (let y = 1; y < sh - 1; y += 1) {
+    const row = y * sw;
+    for (let x = 1; x < sw - 1; x += 1) {
+      const i = row + x;
+      if (kind0[i] === 0 && outerRing[i] === 1) {
+        const avgR = (r0[i - 1] + r0[i + 1] + r0[i - sw] + r0[i + sw]) * 0.25;
+        const avgG = (g0[i - 1] + g0[i + 1] + g0[i - sw] + g0[i + sw]) * 0.25;
+        const avgB = (b0[i - 1] + b0[i + 1] + b0[i - sw] + b0[i + sw]) * 0.25;
+        devSum += Math.abs(r0[i] - avgR) + Math.abs(g0[i] - avgG) + Math.abs(b0[i] - avgB);
+        devCnt += 3;
+      }
+    }
+  }
+  const grainSigma = clamp((devCnt ? devSum / devCnt : 1.4) * 1.15, 0.4, 7.5);
+
+  // Build coarse-to-fine pyramid averaging ONLY pinned known pixels
+  const levels: PyramidLevel[] = [{ w: sw, h: sh, r: r0, g: g0, b: b0, kind: kind0 }];
+  while (Math.max(levels[levels.length - 1].w, levels[levels.length - 1].h) > 42 && levels.length < 6) {
+    const prev = levels[levels.length - 1];
+    const nw = Math.max(4, Math.floor(prev.w / 2));
+    const nh = Math.max(4, Math.floor(prev.h / 2));
+    const nr = new Float32Array(nw * nh);
+    const ng = new Float32Array(nw * nh);
+    const nb = new Float32Array(nw * nh);
+    const nk = new Uint8Array(nw * nh);
+
+    for (let y = 0; y < nh; y += 1) {
+      for (let x = 0; x < nw; x += 1) {
+        let sr = 0;
+        let sg = 0;
+        let sb = 0;
+        let cnt = 0;
+        for (let dy = 0; dy < 2; dy += 1) {
+          const py = Math.min(prev.h - 1, y * 2 + dy);
+          for (let dx = 0; dx < 2; dx += 1) {
+            const px = Math.min(prev.w - 1, x * 2 + dx);
+            const pi = py * prev.w + px;
+            if (prev.kind[pi] === 0) {
+              sr += prev.r[pi];
+              sg += prev.g[pi];
+              sb += prev.b[pi];
+              cnt += 1;
+            }
+          }
+        }
+        const ni = y * nw + x;
+        if (cnt > 0) {
+          nr[ni] = sr / cnt;
+          ng[ni] = sg / cnt;
+          nb[ni] = sb / cnt;
+          nk[ni] = 0;
+        } else {
+          nk[ni] = 1;
+        }
+      }
+    }
+    levels.push({ w: nw, h: nh, r: nr, g: ng, b: nb, kind: nk });
+  }
+
+  // Initialize coarsest level unknowns to global mean of pinned pixels
+  const coarsest = levels[levels.length - 1];
+  let mr = 0;
+  let mg = 0;
+  let mb = 0;
+  let mcnt = 0;
+  for (let i = 0; i < coarsest.w * coarsest.h; i += 1) {
+    if (coarsest.kind[i] === 0) {
+      mr += coarsest.r[i];
+      mg += coarsest.g[i];
+      mb += coarsest.b[i];
+      mcnt += 1;
+    }
+  }
+  const initR = mcnt ? mr / mcnt : 220;
+  const initG = mcnt ? mg / mcnt : 215;
+  const initB = mcnt ? mb / mcnt : 205;
+  for (let i = 0; i < coarsest.w * coarsest.h; i += 1) {
+    if (coarsest.kind[i] !== 0) {
+      coarsest.r[i] = initR;
+      coarsest.g[i] = initG;
+      coarsest.b[i] = initB;
+    }
+  }
+
+  // Solve from coarsest to finest using SOR Gauss-Seidel (fast, rock-solid convergence)
+  for (let li = levels.length - 1; li >= 0; li -= 1) {
+    const lv = levels[li];
+    const { w: lw, h: lh, r, g, b, kind } = lv;
+
+    if (li < levels.length - 1) {
+      const coarse = levels[li + 1];
+      for (let y = 0; y < lh; y += 1) {
+        const v = y / Math.max(1, lh - 1);
+        for (let x = 0; x < lw; x += 1) {
+          const i = y * lw + x;
+          if (kind[i] !== 0) {
+            const u = x / Math.max(1, lw - 1);
+            r[i] = sampleMapBilinear(coarse.r, coarse.w, coarse.h, u, v);
+            g[i] = sampleMapBilinear(coarse.g, coarse.w, coarse.h, u, v);
+            b[i] = sampleMapBilinear(coarse.b, coarse.w, coarse.h, u, v);
+          }
+        }
+      }
+    }
+
+    const iters = li === levels.length - 1 ? 65 : li === 0 ? 32 : 24;
+    const omega = li === levels.length - 1 ? 1.58 : 1.62;
+    const oneMinus = 1 - omega;
+
+    for (let it = 0; it < iters; it += 1) {
+      for (let y = 0; y < lh; y += 1) {
+        const row = y * lw;
+        const yU = y > 0 ? row - lw : row;
+        const yD = y < lh - 1 ? row + lw : row;
+        for (let x = 0; x < lw; x += 1) {
+          const i = row + x;
+          if (kind[i] === 0) continue;
+          const xL = x > 0 ? i - 1 : i;
+          const xR = x < lw - 1 ? i + 1 : i;
+          const avgR = (r[xL] + r[xR] + r[yU + x] + r[yD + x]) * 0.25;
+          const avgG = (g[xL] + g[xR] + g[yU + x] + g[yD + x]) * 0.25;
+          const avgB = (b[xL] + b[xR] + b[yU + x] + b[yD + x]) * 0.25;
+          r[i] = clamp(oneMinus * r[i] + omega * avgR, 0, 255);
+          g[i] = clamp(oneMinus * g[i] + omega * avgG, 0, 255);
+          b[i] = clamp(oneMinus * b[i] + omega * avgB, 0, 255);
+        }
+      }
+    }
+  }
+
+  // Tight soft alpha strictly at the dilated rim (ZERO wide glowing halo!)
+  const holeFloat = new Float32Array(sw * sh);
+  for (let i = 0; i < sw * sh; i += 1) holeFloat[i] = hole[i];
+  const rimAlpha = boxBlurFloat(holeFloat, sw, sh, clamp(Math.round(dilateSmall * 0.55), 1, 3));
+
+  let deltaSum = 0;
+  let deltaCount = 0;
+  const grainScale = grainSigma * grainMatch * 1.45;
+
+  for (let y = 0; y < h; y += 1) {
+    const v = y / Math.max(1, h - 1);
+    for (let x = 0; x < w; x += 1) {
+      const u = x / Math.max(1, w - 1);
+      const mRaw = sampleMapBilinear(rimAlpha, sw, sh, u, v);
+      if (mRaw <= 0.01) continue;
+
+      const p = (y * w + x) * 4;
+      if (od[p + 3] === 0) continue;
+
+      const m = smoothstep(0.08, 0.9, mRaw);
+      const blend = clamp(m * strength, 0, 1);
+
+      const hr = sampleMapBilinear(r0, sw, sh, u, v);
+      const hg = sampleMapBilinear(g0, sw, sh, u, v);
+      const hb = sampleMapBilinear(b0, sw, sh, u, v);
+
+      const n = grainScale > 0 ? grainNoise(x, y) * grainScale : 0;
+      const nr = clampByte(hr + n + extraBright);
+      const ng = clampByte(hg + n + extraBright);
+      const nb = clampByte(hb + n + extraBright);
+
+      const origR = srcData[p];
+      const origG = srcData[p + 1];
+      const origB = srcData[p + 2];
+
+      const fr = clampByte(origR + (nr - origR) * blend);
+      const fg = clampByte(origG + (ng - origG) * blend);
+      const fb = clampByte(origB + (nb - origB) * blend);
+
+      od[p] = fr;
+      od[p + 1] = fg;
+      od[p + 2] = fb;
+
+      if ((x + y) % 13 === 0) {
+        deltaSum += Math.abs(fr - origR) + Math.abs(fg - origG) + Math.abs(fb - origB);
+        deltaCount += 3;
+      }
+    }
+  }
+
+  outCtx.putImageData(outImg, 0, 0);
+  return { canvas: outCanvas, liftPct: deltaCount ? Math.round((deltaSum / deltaCount / 255) * 100) : 0 };
+}
+
+/**
+ * Multi-mode shadow removal engine:
+ * - "hard" (UI: "Seamless Erase"): Multi-scale Laplace harmonic inpainting — completely removes cast shadows
+ *           on walls, floors, tables, and backdrops with ZERO double shadow and ZERO halo.
+ * - "balanced" (UI: "Light Lift"): Strictly monotonic gamma lift preserving faces, clothing & fine textures.
+ * - "document": Multi-scale Retinex illumination division for crisp white scanned/photographed pages.
  */
 function renderShadowLiftedCanvas(
   sourceCanvas: HTMLCanvasElement,
@@ -512,20 +876,20 @@ function renderShadowLiftedCanvas(
   const srcImg = srcCtx.getImageData(0, 0, w, h);
   const sd = srcImg.data;
 
-  const outCanvas = document.createElement('canvas');
-  outCanvas.width = w;
-  outCanvas.height = h;
-  const outCtx = outCanvas.getContext('2d');
-  if (!outCtx) return { canvas: sourceCanvas, liftPct: 0 };
-  const outImg = outCtx.createImageData(w, h);
-  const od = outImg.data;
-
   const strength = clamp(strengthPct / 100, 0, 1);
   const colorMatch = clamp(colorMatchPct / 100, 0, 1);
   const extraBright = brightnessBoost; // -20..+40
 
   // --- MODE 1: DOCUMENT / WHITE PAPER (Works across whole page OR masked zone) ---
   if (mode === 'document') {
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w;
+    outCanvas.height = h;
+    const outCtx = outCanvas.getContext('2d');
+    if (!outCtx) return { canvas: sourceCanvas, liftPct: 0 };
+    const outImg = outCtx.createImageData(w, h);
+    const od = outImg.data;
+
     const hasMask = maskHasAnyPaint(maskCanvas);
     const env = buildIlluminationMap(sourceCanvas, 200, true);
     const maskGrid = hasMask ? buildBlurredAlphaGrid(maskCanvas, 240, Math.max(2, featherPx * 0.8)) : null;
@@ -585,7 +949,7 @@ function renderShadowLiftedCanvas(
     return { canvas: outCanvas, liftPct: deltaCount ? Math.round((deltaSum / deltaCount / 255) * 100) : 0 };
   }
 
-  // --- MODES 2 & 3: HARD SHADOW / BALANCED ---
+  // Build composite raw mask (manual brush paint, optionally AI regions if none painted)
   const rawMask = document.createElement('canvas');
   rawMask.width = w;
   rawMask.height = h;
@@ -596,9 +960,7 @@ function renderShadowLiftedCanvas(
   rawCtx.clearRect(0, 0, w, h);
   if (userPainted) {
     rawCtx.drawImage(maskCanvas, 0, 0, w, h);
-  }
-
-  if (useRegions && regions.length > 0 && !userPainted) {
+  } else if (useRegions && regions.length > 0) {
     for (const rg of regions) {
       const rx = (rg.x / 1000) * w;
       const ry = (rg.y / 1000) * h;
@@ -607,11 +969,7 @@ function renderShadowLiftedCanvas(
       rawCtx.save();
       rawCtx.translate(rx + rw / 2, ry + rh / 2);
       rawCtx.scale(Math.max(8, rw * 0.56), Math.max(8, rh * 0.56));
-      const grad = rawCtx.createRadialGradient(0, 0, 0.35, 0, 0, 1);
-      grad.addColorStop(0, `rgba(255,255,255,${clamp(rg.intensity, 0.7, 1)})`);
-      grad.addColorStop(0.8, 'rgba(255,255,255,0.85)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      rawCtx.fillStyle = grad;
+      rawCtx.fillStyle = 'rgba(255,255,255,1)';
       rawCtx.beginPath();
       rawCtx.arc(0, 0, 1, 0, Math.PI * 2);
       rawCtx.fill();
@@ -619,129 +977,54 @@ function renderShadowLiftedCanvas(
     }
   }
 
-  const blurAmount =
-    mode === 'hard'
-      ? Math.max(2, Math.round(featherPx * 0.65))
-      : Math.max(3, Math.round(featherPx * 1.1));
+  // --- MODE 2: SEAMLESS ERASE (Default — Zero double shadow / zero halo!) ---
+  if (mode === 'hard') {
+    return harmonicShadowErase(sourceCanvas, sd, rawMask, strength, featherPx, colorMatch, extraBright);
+  }
 
-  const softGrid = buildBlurredAlphaGrid(rawMask, 240, blurAmount);
-  const ringGrid = buildBlurredAlphaGrid(rawMask, 160, Math.max(14, Math.round(Math.max(w, h) * 0.04)));
+  // --- MODE 3: LIGHT LIFT (Clean monotonic gamma lift — great for faces/clothes/textures) ---
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const outCtx = outCanvas.getContext('2d');
+  if (!outCtx) return { canvas: sourceCanvas, liftPct: 0 };
+  const outImg = outCtx.createImageData(w, h);
+  const od = outImg.data;
 
+  const softGrid = buildBlurredAlphaGrid(rawMask, 240, Math.max(4, Math.round(featherPx * 1.15)));
+  const ringGrid = buildBlurredAlphaGrid(rawMask, 140, Math.max(12, Math.round(Math.max(w, h) * 0.04)));
   const rawMaskData = rawCtx.getImageData(0, 0, w, h).data;
-  const shdR: number[] = [];
-  const shdG: number[] = [];
-  const shdB: number[] = [];
-  const shdL: number[] = [];
-  const ringPixels: Array<{ r: number; g: number; b: number; l: number }> = [];
-  const globalBrightPixels: Array<{ r: number; g: number; b: number; l: number }> = [];
 
-  const step = Math.max(4, Math.floor((w * h) / 7000) * 4);
+  const shdLums: number[] = [];
+  const litLums: number[] = [];
+  const step = Math.max(4, Math.floor((w * h) / 6000) * 4);
   for (let i = 0; i < sd.length; i += step) {
-    const px = (i / 4) % w;
-    const py = Math.floor(i / 4 / w);
-    const u = px / Math.max(1, w - 1);
-    const v = py / Math.max(1, h - 1);
+    const lum = 0.2126 * sd[i] + 0.7152 * sd[i + 1] + 0.0722 * sd[i + 2];
+    if (lum < 12) continue;
     const inside = rawMaskData[i + 3] > 60;
-    const ringVal = sampleMapBilinear(ringGrid.alpha, ringGrid.gw, ringGrid.gh, u, v);
-    const nearOutside = !inside && ringVal > 0.04 && ringVal < 0.7;
-    const r = sd[i];
-    const g = sd[i + 1];
-    const b = sd[i + 2];
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-
-    if (inside && lum > 16) {
-      shdR.push(r);
-      shdG.push(g);
-      shdB.push(b);
-      shdL.push(lum);
-    } else if (nearOutside && lum > 40) {
-      ringPixels.push({ r, g, b, l: lum });
-    }
-    if (!inside && lum > 110) {
-      globalBrightPixels.push({ r, g, b, l: lum });
+    if (inside) {
+      shdLums.push(lum);
+    } else {
+      const px = (i / 4) % w;
+      const py = Math.floor(i / 4 / w);
+      const u = px / Math.max(1, w - 1);
+      const v = py / Math.max(1, h - 1);
+      const rv = sampleMapBilinear(ringGrid.alpha, ringGrid.gw, ringGrid.gh, u, v);
+      if (rv > 0.04 && rv < 0.7) litLums.push(lum);
     }
   }
+  shdLums.sort((a, b) => a - b);
+  litLums.sort((a, b) => a - b);
 
-  shdR.sort((a, b) => a - b);
-  shdG.sort((a, b) => a - b);
-  shdB.sort((a, b) => a - b);
-  shdL.sort((a, b) => a - b);
-
-  // Typical shadow pixel color (45th percentile avoids bright leaks inside loose brush strokes!)
-  const baseShdR = Math.max(15, shdR.length ? percentileFromSorted(shdR, 0.45) : 140);
-  const baseShdG = Math.max(15, shdG.length ? percentileFromSorted(shdG, 0.45) : 140);
-  const baseShdB = Math.max(15, shdB.length ? percentileFromSorted(shdB, 0.45) : 140);
-  const baseShdL = Math.max(15, shdL.length ? percentileFromSorted(shdL, 0.45) : 140);
-
-  // Pick TRUE LIT background pixels around the mask — IGNORE dark hair, clothes & dark corners!
-  const brightRing = ringPixels.filter((p) => p.l > baseShdL * 1.12);
-  let refPool = brightRing.length >= 18 ? brightRing : ringPixels;
-
-  // If the surrounding border didn't have enough sunlit pixels (e.g. mask covered whole shadow side),
-  // fall back to sunlit regions across the photo so we still lift the shadow convincingly!
-  const sortedRefL = refPool.map((p) => p.l).sort((a, b) => a - b);
-  const refCheckL = sortedRefL.length ? percentileFromSorted(sortedRefL, 0.78) : 0;
-  if (globalBrightPixels.length >= 25 && refCheckL < baseShdL * 1.2) {
-    refPool = globalBrightPixels;
-  }
-
-  // Sort reference pool by luminance and average the upper-lit slice (72nd–90th percentile)
-  // so target (R, G, B) matches the ACTUAL sunlit wall/surface hue and brightness!
-  refPool.sort((a, b) => a.l - b.l);
-  let targetR = Math.min(248, baseShdR * 1.38);
-  let targetG = Math.min(248, baseShdG * 1.38);
-  let targetB = Math.min(248, baseShdB * 1.38);
-  let targetLum = Math.min(248, baseShdL * 1.38);
-
-  if (refPool.length > 0) {
-    const startIdx = Math.floor(refPool.length * 0.7);
-    const endIdx = Math.max(startIdx + 1, Math.floor(refPool.length * 0.92));
-    let sr = 0;
-    let sg = 0;
-    let sb = 0;
-    let sl = 0;
-    let cnt = 0;
-    for (let i = startIdx; i < endIdx; i += 1) {
-      sr += refPool[i].r;
-      sg += refPool[i].g;
-      sb += refPool[i].b;
-      sl += refPool[i].l;
-      cnt += 1;
-    }
-    if (cnt > 0) {
-      targetR = sr / cnt;
-      targetG = sg / cnt;
-      targetB = sb / cnt;
-      targetLum = sl / cnt;
-    }
-  }
-
-  // Guarantee meaningful lift when user actively asks to remove a shadow
-  const minRatio = mode === 'hard' ? 1.22 : 1.14;
-  if (targetLum < baseShdL * minRatio) {
-    const boost = minRatio / Math.max(0.1, targetLum / baseShdL);
-    targetR = Math.min(250, targetR * boost);
-    targetG = Math.min(250, targetG * boost);
-    targetB = Math.min(250, targetB * boost);
-    targetLum = Math.min(250, targetLum * boost);
-  }
-
-  const maxGain = mode === 'hard' ? 3.8 : 2.8;
-  const lumGain = clamp(targetLum / baseShdL, 1.12, maxGain);
-  const chGainR = clamp(targetR / baseShdR, 1.05, maxGain * 1.08);
-  const chGainG = clamp(targetG / baseShdG, 1.05, maxGain * 1.05);
-  const chGainB = clamp(targetB / baseShdB, 0.98, maxGain);
-
-  const gR = lumGain + (chGainR - lumGain) * colorMatch;
-  const gG = lumGain + (chGainG - lumGain) * colorMatch;
-  const gB = lumGain + (chGainB - lumGain) * colorMatch;
-
-  // Additive offset matches flat shadow-on-wall difference directly while keeping fine wall grain
-  const offsetR = (targetR - baseShdR) * (mode === 'hard' ? 0.55 : 0.35);
-  const offsetG = (targetG - baseShdG) * (mode === 'hard' ? 0.55 : 0.35);
-  const offsetB = (targetB - baseShdB) * (mode === 'hard' ? 0.55 : 0.35);
-
-  const localEnv = buildIlluminationMap(sourceCanvas, 150, true);
+  const medShd = clamp((shdLums.length ? percentileFromSorted(shdLums, 0.5) : 110) / 255, 0.06, 0.85);
+  const targetLit = clamp(
+    (litLums.length ? percentileFromSorted(litLums, 0.75) : medShd * 255 * 1.38) / 255,
+    Math.min(0.95, medShd * 1.22),
+    0.96,
+  );
+  // Strictly monotonic gamma >= 1.0 so pixels ONLY brighten smoothly with zero dark rings
+  const gamma = clamp(Math.log(medShd) / Math.log(targetLit), 1.15, 2.35);
+  const invGamma = 1 / gamma;
 
   let deltaSum = 0;
   let deltaCount = 0;
@@ -765,33 +1048,26 @@ function renderShadowLiftedCanvas(
         continue;
       }
 
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      // Full crisp coverage inside mask (soft transition only at outer feather rim)
-      const m = mode === 'hard' ? smoothstep(0.05, 0.72, rawM) : smoothstep(0.02, 0.85, rawM);
+      const blend = clamp(smoothstep(0.02, 0.88, rawM) * strength, 0, 1);
+      const lum = Math.max(1, 0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const liftedLum = Math.pow(lum, invGamma);
+      const ratio = liftedLum / lum;
 
-      // Blend multiplicative gain (preserves wall/skin texture) + additive RGB match (eliminates wall shadow cleanly!)
-      let nr = (r * gR) * 0.45 + (r + offsetR) * 0.55 + extraBright;
-      let ng = (g * gG) * 0.45 + (g + offsetG) * 0.55 + extraBright;
-      let nb = (b * gB) * 0.45 + (b + offsetB) * 0.55 + extraBright;
+      // Blend hue-preserving luminance lift with gentle per-channel lift controlled by colorMatch
+      const lr = r * ratio;
+      const lg = g * ratio;
+      const lb = b * ratio;
+      const cr = Math.pow(r / 255, invGamma) * 255;
+      const cg = Math.pow(g / 255, invGamma) * 255;
+      const cb = Math.pow(b / 255, invGamma) * 255;
 
-      // Blend gently with local bright sunlit envelope for uneven diagonal wall lighting
-      const envR = Math.max(40, sampleMapBilinear(localEnv.rMap, localEnv.gw, localEnv.gh, u, v));
-      const envG = Math.max(40, sampleMapBilinear(localEnv.gMap, localEnv.gw, localEnv.gh, u, v));
-      const envB = Math.max(40, sampleMapBilinear(localEnv.bMap, localEnv.gw, localEnv.gh, u, v));
-      const envMix = mode === 'hard' ? 0.35 : 0.22;
-      nr = nr * (1 - envMix) + (r * clamp(envR / Math.max(20, baseShdR), 1.0, 2.2) + extraBright * 0.5) * envMix;
-      ng = ng * (1 - envMix) + (g * clamp(envG / Math.max(20, baseShdG), 1.0, 2.2) + extraBright * 0.5) * envMix;
-      nb = nb * (1 - envMix) + (b * clamp(envB / Math.max(20, baseShdB), 1.0, 2.2) + extraBright * 0.5) * envMix;
+      const nr = lr + (cr - lr) * colorMatch + extraBright;
+      const ng = lg + (cg - lg) * colorMatch + extraBright;
+      const nb = lb + (cb - lb) * colorMatch + extraBright;
 
-      // Only protect pixels ALREADY as bright as the sunlit wall — NEVER choke actual shadows!
-      const alreadyLit = smoothstep(targetLum * 1.12, targetLum * 0.86, lum);
-      const effectiveBlend = clamp(m * strength * alreadyLit, 0, 1);
-
-      const roll = (val: number) => (val <= 242 ? val : 242 + (val - 242) * 0.32);
-
-      const fr = clampByte(r + (roll(nr) - r) * effectiveBlend);
-      const fg = clampByte(g + (roll(ng) - g) * effectiveBlend);
-      const fb = clampByte(b + (roll(nb) - b) * effectiveBlend);
+      const fr = clampByte(r + (nr - r) * blend);
+      const fg = clampByte(g + (ng - g) * blend);
+      const fb = clampByte(b + (nb - b) * blend);
       od[p] = fr;
       od[p + 1] = fg;
       od[p + 2] = fb;
@@ -822,12 +1098,12 @@ export function ShadowRemoverWorkspace() {
   const [mode, setMode] = useState<RemovalMode>('hard');
   const [brushSize, setBrushSize] = useState<number>(40);
   const [brushMode, setBrushMode] = useState<'paint' | 'erase'>('paint');
-  const [autoDetect, setAutoDetect] = useState<boolean>(true);
+  const [autoDetect, setAutoDetect] = useState<boolean>(false);
   const [sensitivity, setSensitivity] = useState<number>(58);
-  const [liftStrength, setLiftStrength] = useState<number>(85);
-  const [feather, setFeather] = useState<number>(14);
-  const [colorMatch, setColorMatch] = useState<number>(70);
-  const [brightnessBoost, setBrightnessBoost] = useState<number>(4);
+  const [liftStrength, setLiftStrength] = useState<number>(100);
+  const [feather, setFeather] = useState<number>(6);
+  const [colorMatch, setColorMatch] = useState<number>(65);
+  const [brightnessBoost, setBrightnessBoost] = useState<number>(0);
 
   const [undoCount, setUndoCount] = useState<number>(0);
   const [redoCount, setRedoCount] = useState<number>(0);
@@ -1029,7 +1305,7 @@ export function ShadowRemoverWorkspace() {
             const mCtx = mask.getContext('2d');
             if (mCtx) mCtx.clearRect(0, 0, w, h);
           }
-          setNotice('Paint over the shadow area, or click "Auto-Mask" to detect shadows automatically.');
+          setNotice('Paint over the shadow on the wall/background and tap "Remove Shadow" — Seamless Erase removes it with no double shadow.');
         });
       };
       img.onerror = () => {
@@ -1162,7 +1438,7 @@ export function ShadowRemoverWorkspace() {
     return () => window.clearTimeout(timer);
   }, [analysis, autoDetect, brightnessBoost, colorMatch, feather, hasResult, liftStrength, mode, renderResult]);
 
-  // Preset helper switching mode + optimal lighting parameters
+  // Preset helper switching mode + optimal parameters
   const selectMode = (nextMode: RemovalMode) => {
     setMode(nextMode);
     if (nextMode === 'document') {
@@ -1171,19 +1447,19 @@ export function ShadowRemoverWorkspace() {
       setBrightnessBoost(10);
       setFeather(10);
     } else if (nextMode === 'hard') {
-      setLiftStrength(88);
-      setColorMatch(75);
-      setBrightnessBoost(4);
-      setFeather(14);
+      setLiftStrength(100);
+      setColorMatch(65);
+      setBrightnessBoost(0);
+      setFeather(6);
     } else {
-      setLiftStrength(72);
-      setColorMatch(55);
+      setLiftStrength(80);
+      setColorMatch(40);
       setBrightnessBoost(2);
-      setFeather(20);
+      setFeather(16);
     }
   };
 
-  // Run fast instant shadow removal right on the device (also used if user clicks Instant Clean)
+  // Run fast instant shadow removal right on the device
   const handleInstantRemove = () => {
     const src = sourceCanvasRef.current;
     const mask = maskCanvasRef.current;
@@ -1193,19 +1469,21 @@ export function ShadowRemoverWorkspace() {
     if (mode !== 'document' && !maskHasAnyPaint(mask)) {
       const pct = paintAutoDetectedShadowMask(src, mask, analysis?.regions ?? [], sensitivity);
       if (pct === 0) {
-        setError('Could not detect clear shadows automatically. Paint over the shadow with the brush and try again.');
+        setError('Paint over the shadow area with the brush first, then tap Remove Shadow.');
         return;
       }
     }
 
-    setTaskProgress('Removing shadow...', 60);
+    setTaskProgress('Erasing shadow seamlessly...', 60);
     const liftPct = renderResult(analysis) ?? 0;
     setSplitPos(50);
     setExifInfo('EXIF-free Canvas output');
     setNotice(
       mode === 'document'
-        ? `Page illumination normalized (avg lift ${liftPct}%). Drag Before/After or adjust sliders.`
-        : `Shadow lifted cleanly (avg lift ${liftPct}%). Drag Before/After to compare or tweak Shadow Lift / Color Match.`,
+        ? `Page illumination normalized (avg change ${liftPct}%). Drag Before/After or adjust sliders.`
+        : mode === 'hard'
+        ? `Shadow erased seamlessly (avg change ${liftPct}%). Drag Before/After to compare or tweak Edge Margin / Grain Match.`
+        : `Shadow lifted smoothly (avg change ${liftPct}%). Drag Before/After to compare or switch to Seamless Erase for wall shadows.`,
     );
     completeTaskProgress('Shadow removed!');
   };
@@ -1301,9 +1579,9 @@ export function ShadowRemoverWorkspace() {
         painted = true;
       }
 
-      const targetLift = Math.max(liftStrength, Math.min(96, nextAnalysis.recommendedLift + 15));
+      const targetLift = mode === 'hard' ? 100 : Math.max(liftStrength, Math.min(96, nextAnalysis.recommendedLift + 15));
       setLiftStrength(targetLift);
-      setTaskProgress('Matching surrounding lighting & removing shadow...', 80);
+      setTaskProgress('Erasing shadow seamlessly...', 80);
 
       renderResult(
         nextAnalysis,
@@ -1316,7 +1594,7 @@ export function ShadowRemoverWorkspace() {
       );
 
       setNotice(
-        `${nextAnalysis.summary} Drag the Before/After bar or tweak Shadow Lift / Color Match to fine-tune.`,
+        `${nextAnalysis.summary} Drag the Before/After bar or tweak ${mode === 'hard' ? 'Edge Margin / Grain Match' : 'Shadow Lift / Color Match'} to fine-tune.`,
       );
       completeTaskProgress('Shadow removed!');
     } catch (err) {
@@ -1543,7 +1821,7 @@ export function ShadowRemoverWorkspace() {
       {/* Active Studio Workspace */}
       {sourceFile && imageDims && (
         <div className="space-y-3">
-          {/* Mode Selector Pills (Hard Shadow / Balanced / Document Page) */}
+          {/* Mode Selector Pills (Seamless Erase / Light Lift / Document Page) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1554,7 +1832,7 @@ export function ShadowRemoverWorkspace() {
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                Hard Shadow
+                Seamless Erase
               </button>
               <button
                 type="button"
@@ -1564,7 +1842,7 @@ export function ShadowRemoverWorkspace() {
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-                Portrait / Soft
+                Light Lift
               </button>
               <button
                 type="button"
@@ -1797,7 +2075,7 @@ export function ShadowRemoverWorkspace() {
 
             <label className="space-y-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Shadow Lift</span>
+                <span>{mode === 'hard' ? 'Erase Blend' : 'Shadow Lift'}</span>
                 <span className="tabular-nums text-emerald-600 dark:text-emerald-300">{liftStrength}%</span>
               </div>
               <input
@@ -1812,7 +2090,7 @@ export function ShadowRemoverWorkspace() {
 
             <label className="space-y-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Color Match</span>
+                <span>{mode === 'hard' ? 'Grain Match' : 'Color Match'}</span>
                 <span className="tabular-nums text-cyan-600 dark:text-cyan-300">{colorMatch}%</span>
               </div>
               <input
@@ -1827,7 +2105,7 @@ export function ShadowRemoverWorkspace() {
 
             <label className="space-y-1">
               <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                <span>Edge Blend</span>
+                <span>{mode === 'hard' ? 'Edge Margin' : 'Edge Blend'}</span>
                 <span className="tabular-nums text-sky-600 dark:text-sky-300">{feather}</span>
               </div>
               <input
