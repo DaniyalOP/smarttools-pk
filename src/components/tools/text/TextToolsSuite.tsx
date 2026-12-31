@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { slugify, triggerTextDownload } from '../../../utils/format';
 import { CopyButton } from '../../ui/CopyButton';
 import { StatusBanner } from '../../ui/StatusBanner';
+import { RomanUrduTypingPadTool } from './RomanUrduTypingPad';
 
 const btnPrimary =
   'inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer whitespace-nowrap';
@@ -557,6 +558,8 @@ export default function TextToolsSuite({ slug }: { slug: string }) {
       return <TextDiffTool />;
     case 'lorem-ipsum-generator':
       return <LoremIpsumTool />;
+    case 'roman-urdu-to-urdu':
+      return <RomanUrduTypingPadTool />;
     default:
       return <SimpleTransformTool slug={slug} />;
   }

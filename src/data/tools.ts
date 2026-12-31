@@ -708,6 +708,34 @@ export const TOOLS: ToolDefinition[] = [
     faqs: makeDefaultFaqs('Slug Generator'),
   },
   {
+    slug: 'roman-urdu-to-urdu',
+    name: 'Roman Urdu to Urdu Typing Pad',
+    shortDescription: 'Type Roman Urdu and get editable Urdu script with tappable spelling suggestions.',
+    description: 'Convert Roman Urdu phrases like "aap kaise hain" into Urdu script (آپ کیسے ہیں) locally using a built-in common-word dictionary, phonetic fallback mapping, and tappable suggestions for words with multiple spellings. Copy, edit, or download as a .txt file.',
+    metaTitle: 'Roman Urdu to Urdu Typing Pad – Converter | SmartTools PK',
+    metaDescription: 'Convert Roman Urdu to Urdu script free in your browser with a built-in dictionary, phonetic mapping, tappable spelling suggestions, and .txt export.',
+    category: 'text-tools',
+    suite: 'text',
+    keywords: ['roman urdu', 'urdu typing', 'transliteration', 'urdu converter', 'pakistan', 'رومن اردو', 'اردو ٹائپنگ'],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    faqs: [
+      {
+        question: 'Is this tool an AI translator or assisted transliteration?',
+        answer: 'It is a 100% local assisted transliteration tool powered by a built-in common Urdu word dictionary and phonetic mapping. Always review the tappable suggestions for words with multiple spellings.',
+      },
+      {
+        question: 'Can I pick another Urdu spelling if a word has more than one meaning?',
+        answer: 'Yes. Whenever a Roman Urdu word has multiple common Urdu spellings, tappable suggestion chips appear beneath the editor so you can choose the exact word you want.',
+      },
+      {
+        question: 'Can I edit, copy, and download the Urdu text?',
+        answer: 'Yes. The Urdu output area is fully editable right-to-left, and you can copy it in one tap or download it as a UTF-8 .txt file.',
+      },
+    ],
+  },
+  {
     slug: 'text-to-base64',
     name: 'Text to Base64',
     shortDescription: 'Encode UTF-8 text safely into Base64 format.',
@@ -1505,6 +1533,35 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['random', 'text', 'string', 'token', 'generator'],
     status: 'live',
     faqs: makeDefaultFaqs('Random Text Generator'),
+  },
+  {
+    slug: 'urdu-poetry-post-maker',
+    name: 'Urdu Poetry Post Maker',
+    shortDescription: 'Design 1080×1080 posts & 1080×1920 stories with RTL Urdu poetry, gradients & patterns.',
+    description: 'Create clean Urdu poetry images locally in your browser with solid/gradient backgrounds, subtle canvas patterns, custom text colors, font size, line spacing, alignment, optional bottom watermark, and classical public-domain couplet presets. Export high-res PNG for Instagram posts and stories.',
+    metaTitle: 'Urdu Poetry Post Maker – 1080x1080 & Story | SmartTools PK',
+    metaDescription: 'Create Urdu poetry posts and stories (1080x1080 & 1080x1920 PNG) free locally with gradients, patterns, RTL rendering, and classical couplet samples.',
+    category: 'generator-tools',
+    secondaryCategories: ['image-tools'],
+    suite: 'generator',
+    keywords: ['urdu poetry', 'shayari post', 'poetry maker', 'instagram post', 'story', 'ghalib', 'iqbal', 'اردو شاعری'],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    faqs: [
+      {
+        question: 'What image sizes can I export from Urdu Poetry Post Maker?',
+        answer: 'You can preview and export crisp PNG images in both 1080×1080 (square social media post) and 1080×1920 (vertical Story/Status/Reels cover) sizes.',
+      },
+      {
+        question: 'Does it download extra Urdu webfonts or send my poetry online?',
+        answer: 'No. Everything renders 100% locally on an HTML5 canvas using your device system Urdu/Arabic fonts with proper RTL shaping and zero uploads.',
+      },
+      {
+        question: 'Are sample couplets included to get started quickly?',
+        answer: 'Yes. Four short public-domain classical couplets (Allama Iqbal, Mirza Ghalib, and Mir Taqi Mir) are included as one-tap samples, plus a button to write your own poetry.',
+      },
+    ],
   },
   {
     slug: 'generator-qr-code',

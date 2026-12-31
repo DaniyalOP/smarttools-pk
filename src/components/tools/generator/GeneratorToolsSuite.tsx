@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { triggerBlobDownload, triggerDataUrlDownload, triggerTextDownload } from '../../../utils/format';
 import { CopyButton } from '../../ui/CopyButton';
 import { StatusBanner } from '../../ui/StatusBanner';
+import { UrduPoetryPostMakerTool } from './UrduPoetryPostMaker';
 
 const inputCls =
   'h-10 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none';
@@ -455,6 +456,8 @@ export default function GeneratorToolsSuite({ slug }: { slug: string }) {
       return <UsernameTextTool mode="username" />;
     case 'random-text-generator':
       return <UsernameTextTool mode="random-text" />;
+    case 'urdu-poetry-post-maker':
+      return <UrduPoetryPostMakerTool />;
     default:
       return <PasswordGeneratorTool />;
   }
