@@ -21,7 +21,7 @@ import { Link } from 'react-router-dom';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ToolCard } from '../components/ui/ToolCard';
 import { ToolSearchBar } from '../components/ui/ToolSearchBar';
-import heroMachineryImg from '../assets/images/smarttools_machinery_hero_1798644164385.jpg';
+import heroMachineryImg from '../assets/images/smarttools_machinery_hero.webp';
 import { CATEGORIES } from '../data/categories';
 import { HOMEPAGE_FAQS } from '../data/faqs';
 import {
@@ -308,6 +308,10 @@ export function HomePage() {
               <img
                 src={heroMachineryImg}
                 alt="SmartTools PK digital toolbox with camera, microphone, gears, PDF documents, and calculator"
+                width={960}
+                height={717}
+                decoding="async"
+                fetchPriority="high"
                 className="h-full w-full object-cover"
               />
               <div

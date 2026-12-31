@@ -362,7 +362,7 @@ function PdfToJpgTool() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pages.map((p) => (
               <div key={p.name} className="rounded-xl border border-slate-200 dark:border-[#1B263B] p-3 space-y-2">
-                <img src={p.url} alt={p.name} className="w-full h-48 object-contain bg-white rounded" />
+                <img src={p.url} alt={p.name} loading="lazy" decoding="async" className="w-full h-48 object-contain bg-white rounded" />
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500 tabular-nums">{p.name} · {formatBytes(p.blob.size)}</span>
                   <button type="button" onClick={() => triggerBlobDownload(p.blob, p.name)} className="text-blue-600 dark:text-blue-400 font-medium hover:underline cursor-pointer">

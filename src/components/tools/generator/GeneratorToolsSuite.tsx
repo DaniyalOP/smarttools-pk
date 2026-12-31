@@ -239,7 +239,7 @@ function QrCodeGeneratorTool() {
 
       <div className="flex flex-col items-center space-y-4">
         <div className="rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white p-4">
-          {pngUrl ? <img src={pngUrl} alt="Generated QR code" className="w-60 h-60 object-contain" /> : <div className="w-60 h-60 flex items-center justify-center text-xs text-slate-400">Enter text to preview</div>}
+          {pngUrl ? <img src={pngUrl} alt="Generated QR code" loading="lazy" decoding="async" className="w-60 h-60 object-contain" /> : <div className="w-60 h-60 flex items-center justify-center text-xs text-slate-400">Enter text to preview</div>}
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="button" disabled={!pngUrl} onClick={() => triggerDataUrlDownload(pngUrl, 'qrcode.png')} className={btnPrimary}><Download className="w-4 h-4" /> Download PNG</button>

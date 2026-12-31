@@ -105,7 +105,7 @@ function VideoThumbnailTool() {
       )}
       {thumbBlob && thumbUrl && file && (
         <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[#1B263B]">
-          <img src={thumbUrl} alt="Captured video frame" className="max-h-72 rounded-xl border border-slate-200 dark:border-[#1B263B]" />
+          <img src={thumbUrl} alt="Captured video frame" loading="lazy" decoding="async" className="max-h-72 rounded-xl border border-slate-200 dark:border-[#1B263B]" />
           <button
             type="button"
             onClick={() => triggerBlobDownload(thumbBlob, replaceFileExt(`${file.name.replace(/\.[^.]+$/, '')}-thumb`, format === 'image/png' ? 'png' : 'jpg'))}
@@ -202,7 +202,7 @@ function VideoToGifTool() {
       {gifBlob && gifUrl && file && (
         <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-[#1B263B]">
           <StatusBanner variant="success">Animated GIF created ({formatBytes(gifBlob.size)}).</StatusBanner>
-          <img src={gifUrl} alt="Generated animated GIF" className="max-h-72 rounded-xl border border-slate-200 dark:border-[#1B263B]" />
+          <img src={gifUrl} alt="Generated animated GIF" loading="lazy" decoding="async" className="max-h-72 rounded-xl border border-slate-200 dark:border-[#1B263B]" />
           <button type="button" onClick={() => triggerBlobDownload(gifBlob, replaceFileExt(file.name, 'gif'))} className={btnPrimary}>
             <Download className="w-4 h-4" /> Download GIF
           </button>

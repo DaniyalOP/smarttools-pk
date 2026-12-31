@@ -727,6 +727,9 @@ const SIG_FONTS = [
   { id: 'Caveat', label: 'Natural Pen' },
 ];
 
+const SIGNATURE_FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600;700&family=Great+Vibes&display=swap';
+
 export function SignatureMakerTool() {
   const [mode, setMode] = useState<'draw' | 'type'>('draw');
   const [penColor, setPenColor] = useState('#0f172a');
@@ -736,6 +739,18 @@ export function SignatureMakerTool() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Lazy-load cursive signature fonts ONLY on the Signature Maker page
+  useEffect(() => {
+    const id = 'smarttools-signature-fonts';
+    if (!document.getElementById(id)) {
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = SIGNATURE_FONTS_HREF;
+      document.head.appendChild(link);
+    }
+  }, []);
 
   const renderTyped = () => {
     const c = canvasRef.current;
@@ -752,9 +767,16 @@ export function SignatureMakerTool() {
 
   useEffect(() => {
     if (mode === 'type') {
-      document.fonts.ready.then(renderTyped);
+      let active = true;
+      document.fonts.ready.then(() => {
+        if (active) renderTyped();
+      });
       renderTyped();
+      return () => {
+        active = false;
+      };
     }
+    return undefined;
   }, [mode, typedName, sigFont, penColor]);
 
   const clearCanvas = () => {

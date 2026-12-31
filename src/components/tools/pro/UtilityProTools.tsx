@@ -334,7 +334,7 @@ export function WhatsAppLinkGeneratorTool() {
         <div className="text-xs font-semibold text-slate-500">Scan to Chat (WhatsApp QR Code)</div>
         {qrDataUrl ? (
           <>
-            <img src={qrDataUrl} alt="WhatsApp chat QR code" className="mx-auto h-52 w-52 rounded-lg bg-white p-2 border border-slate-200" />
+            <img src={qrDataUrl} alt="WhatsApp chat QR code" loading="lazy" decoding="async" className="mx-auto h-52 w-52 rounded-lg bg-white p-2 border border-slate-200" />
             <a href={qrDataUrl} download={`whatsapp-qr-${cleanedNumber}.png`} className={`${btnSecondary} w-full`}>
               <Download className="w-4 h-4" /> Download QR PNG
             </a>
