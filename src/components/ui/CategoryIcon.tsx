@@ -9,6 +9,7 @@ import {
   Image,
   Palette,
   Search,
+  Sparkles,
   Type,
   Video,
   Wand2,
@@ -29,6 +30,7 @@ const ICONS = {
   AudioLines,
   Video,
   FolderArchive,
+  Sparkles,
 };
 
 export function CategoryIcon({ name, className = 'w-5 h-5' }: { name: string; className?: string }) {

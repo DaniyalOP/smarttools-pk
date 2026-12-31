@@ -16,6 +16,7 @@ import { FaqPage } from './pages/FaqPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { ShadowRemover } from './pages/ShadowRemover';
 import { SmartDataCleaner } from './pages/SmartDataCleaner';
 import { TermsPage } from './pages/TermsPage';
 import { ToolRoutePage } from './pages/ToolRoutePage';
@@ -36,6 +37,7 @@ export default function App() {
                 <Route path="/category/:slug" element={<CategoryPage />} />
                 <Route path="/tools/:slug" element={<ToolRoutePage />} />
                 <Route path="/smart-data-cleaner" element={<SmartDataCleaner />} />
+                <Route path="/shadow-remover" element={<ShadowRemover />} />
                 <Route path="/admin" element={<AdminPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />

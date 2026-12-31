@@ -11,7 +11,8 @@ export type CategorySlug =
   | 'audio-tools'
   | 'video-tools'
   | 'file-tools'
-  | 'data-tools';
+  | 'data-tools'
+  | 'ai-studio';
 
 export type ToolStatus = 'live' | 'coming-soon' | 'limited';
 
@@ -29,6 +30,7 @@ export type ToolSuite =
   | 'video'
   | 'file'
   | 'data'
+  | 'ai'
   | 'pro';
 
 export interface ToolFaq {
@@ -61,7 +63,7 @@ export interface ToolDefinition {
   popular?: boolean;
   recentlyAdded?: boolean;
   status: ToolStatus;
-  badge?: 'device';
+  badge?: 'device' | 'ai';
   limitationNote?: string;
   maxFileSizeMB?: number;
   acceptedTypes?: string;

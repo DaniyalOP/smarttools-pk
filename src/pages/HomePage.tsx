@@ -303,6 +303,7 @@ export function HomePage() {
                     { to: '/tools/signature-maker', label: 'Signature PNG', icon: PenTool, cls: 'border border-pink-300 bg-gradient-to-b from-pink-400 to-rose-600 text-white shadow-[0_3.5px_0_#9f1239,0_6px_14px_-5px_rgba(236,72,153,0.5)] hover:brightness-105' },
                     { to: '/tools/whatsapp-link-generator', label: 'WhatsApp QR', icon: MessageCircle, cls: 'border border-lime-300 bg-gradient-to-b from-lime-400 to-green-600 text-slate-950 shadow-[0_3.5px_0_#15803d,0_6px_14px_-5px_rgba(132,204,22,0.5)] hover:brightness-105' },
                     { to: '/smart-data-cleaner', label: 'Data Cleaner', icon: FileSpreadsheet, cls: 'border border-cyan-300 bg-gradient-to-b from-cyan-400 to-teal-600 text-white shadow-[0_3.5px_0_#0e7490,0_6px_14px_-5px_rgba(6,182,212,0.5)] hover:brightness-105' },
+                    { to: '/shadow-remover', label: 'Shadow Remover', icon: Wand2, cls: 'border border-fuchsia-300 bg-gradient-to-b from-violet-400 to-fuchsia-600 text-white shadow-[0_3.5px_0_#7e22ce,0_6px_14px_-5px_rgba(168,85,247,0.55)] hover:brightness-105' },
                   ].map(({ to, label, icon: ChipIcon, cls }) => (
                     <Link
                       key={to}

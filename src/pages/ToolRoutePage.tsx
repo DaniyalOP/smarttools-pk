@@ -22,6 +22,9 @@ const ProToolsSuite = lazy(() => import('../components/tools/pro/ProToolsSuite')
 const SmartDataCleanerWorkspace = lazy(() =>
   import('./SmartDataCleaner').then((m) => ({ default: m.SmartDataCleanerWorkspace })),
 );
+const ShadowRemoverWorkspace = lazy(() =>
+  import('./ShadowRemover').then((m) => ({ default: m.ShadowRemoverWorkspace })),
+);
 
 export function ToolRoutePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -64,6 +67,7 @@ export function ToolRoutePage() {
       case 'file': return <FileToolsSuite slug={activeSlug} />;
       case 'pro': return <ProToolsSuite slug={activeSlug} />;
       case 'data': return <SmartDataCleanerWorkspace />;
+      case 'ai': return <ShadowRemoverWorkspace />;
       default: return <TextToolsSuite slug={activeSlug} />;
     }
   };

@@ -118,6 +118,15 @@ export const CATEGORIES: CategoryDefinition[] = [
     iconName: 'Database',
     accent: 'text-cyan-600 dark:text-cyan-400',
   },
+  {
+    slug: 'ai-studio',
+    name: 'AI Studio ✨',
+    shortName: 'AI Studio ✨',
+    description: 'AI-assisted photo enhancement and smart editing tools with 60-second memory-only cleanup and EXIF stripping.',
+    metaDescription: 'AI Studio ✨ utilities powered by Gemini analysis with in-memory processing, EXIF stripping, and automatic 60-second deletion.',
+    iconName: 'Sparkles',
+    accent: 'text-violet-600 dark:text-fuchsia-400',
+  },
 ];
 
 export function getCategoryBySlug(slug: string): CategoryDefinition | undefined {

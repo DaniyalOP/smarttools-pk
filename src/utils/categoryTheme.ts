@@ -128,6 +128,15 @@ export const CATEGORY_VISUALS: Record<CategorySlug, CategoryVisualTheme> = {
     neonGlow: 'rgba(6, 182, 212, 0.42)',
     neonBottom: '#0891b2',
   },
+  'ai-studio': {
+    iconBoxBg: 'bg-gradient-to-br from-violet-400 via-purple-500 to-fuchsia-600',
+    iconShadow: '0 4px 0 #6d28d9, 0 8px 16px -4px rgba(168,85,247,0.68), inset 0 1px 0 rgba(255,255,255,0.48)',
+    countColor: 'text-violet-600 dark:text-fuchsia-300',
+    cardBg: 'bg-gradient-to-b from-violet-50/90 to-white dark:from-[#21123b] dark:to-[#160c29]',
+    cardBorder: 'border-violet-400/75 dark:border-fuchsia-400/60',
+    neonGlow: 'rgba(168, 85, 247, 0.45)',
+    neonBottom: '#9333ea',
+  },
 };
 
 export function getCategoryVisual(slug: CategorySlug): CategoryVisualTheme {

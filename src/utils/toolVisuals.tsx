@@ -286,6 +286,7 @@ export function getToolIcon(slug: string, category: CategorySlug): LucideIcon {
   if (s.includes('meta') || s.includes('tag') || s.includes('keyword')) return Tags;
   if (s.includes('seo') || s.includes('sitemap') || s.includes('robots') || s.includes('domain')) return Globe;
   if (s.includes('chart') || s.includes('stat') || s.includes('score')) return BarChart3;
+  if (s.includes('shadow')) return Contrast;
   if (s.includes('data-cleaner') || s.includes('smart-data') || s.includes('csv') || s.includes('excel') || s.includes('table')) return FileSpreadsheet;
   if (s.includes('zip') || s.includes('archive')) return FileArchive;
   if (s.includes('byte') || s.includes('storage') || s.includes('size')) return HardDrive;
@@ -305,6 +306,7 @@ export function getToolIcon(slug: string, category: CategorySlug): LucideIcon {
     case 'video-tools': return Film;
     case 'file-tools': return Archive;
     case 'data-tools': return FileSpreadsheet;
+    case 'ai-studio': return Sparkles;
     default: return FileCog;
   }
 }

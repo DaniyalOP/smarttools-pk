@@ -2213,6 +2213,55 @@ export const TOOLS: ToolDefinition[] = [
       },
     ],
   },
+  {
+    slug: 'shadow-remover',
+    name: 'Shadow Remover',
+    shortDescription: 'Paint or auto-detect unwanted shadows and lift lighting cleanly with AI analysis & EXIF-free export.',
+    description: 'Remove harsh or soft shadows from portraits, product photos, and documents. Paint a mask with adjustable brush size (5–100 px), undo/redo freely, or toggle AI auto-detect to locate shadow regions, preview before/after, and download a clean EXIF-stripped image. Files are processed in memory only and automatically cleared within 60 seconds.',
+    metaTitle: 'AI Shadow Remover – Remove Photo Shadows Online | SmartTools PK',
+    metaDescription: 'Remove unwanted shadows from photos with an interactive mask brush, undo/redo, AI auto-detect analysis, EXIF stripping, and 60-second memory-only auto-delete. Max 25 MB.',
+    category: 'ai-studio',
+    secondaryCategories: ['image-tools'],
+    suite: 'ai',
+    badge: 'ai',
+    keywords: [
+      'shadow remover',
+      'remove shadow from photo',
+      'ai shadow remover',
+      'remove face shadow',
+      'product photo shadow remover',
+      'document shadow remover',
+      'fix harsh shadows',
+      'lighting correction',
+    ],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    maxFileSizeMB: 25,
+    acceptedTypes: 'image/jpeg,image/png,image/webp',
+    faqs: [
+      {
+        question: 'What should I do if the result looks odd or uneven?',
+        answer: 'Adjust the painted mask to tightly cover only the shadowed region, then tweak the lift strength and feather sliders or click Remove Shadow again to blend edges naturally.',
+      },
+      {
+        question: 'Can I undo or redo my brush strokes?',
+        answer: 'Yes. The mask canvas includes full Undo and Redo controls so you can refine complex shadow boundaries without starting over.',
+      },
+      {
+        question: 'Can I change the brush size for fine edges?',
+        answer: 'Yes. Use the brush size slider from 5 px up to 100 px — small brushes trace tight edges around faces and objects, while large brushes fill broad ground or wall shadows fast.',
+      },
+      {
+        question: 'Do you store my uploaded photos?',
+        answer: 'No. Uploaded images are validated and processed strictly in memory with zero disk storage, EXIF metadata is stripped from the download, and temporary server memory buffers are wiped and cleared within 60 seconds.',
+      },
+      {
+        question: 'Does it work on hard, sharp shadows?',
+        answer: 'Yes, hard shadows are supported. For very sharp shadows, turn on Auto-Detect or paint slightly past the shadow edge, increase the feather softness, and use a stronger lift level for smoother blending.',
+      },
+    ],
+  },
 ];
 
 export function getToolBySlug(slug: string): ToolDefinition | undefined {
