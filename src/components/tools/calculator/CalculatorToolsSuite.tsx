@@ -3,6 +3,9 @@ import { evaluateMathExpression } from '../../../utils/dataParsers';
 import { StatusBanner } from '../../ui/StatusBanner';
 import FbrSalaryTaxCalculatorTool from './FbrSalaryTaxCalculator';
 import WapdaElectricityBillCalculatorTool from './WapdaElectricityBillCalculator';
+import PropertyStampDutyCalculatorTool from './PropertyStampDutyCalculator';
+import FreelancerProfitCalculatorTool from './FreelancerProfitCalculator';
+import LandAreaCalculatorTool from './LandAreaCalculator';
 
 const inputCls =
   'h-10 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums focus:border-blue-500 focus:outline-none';
@@ -762,6 +765,12 @@ export default function CalculatorToolsSuite({ slug }: { slug: string }) {
       return <FbrSalaryTaxCalculatorTool />;
     case 'wapda-electricity-bill-calculator':
       return <WapdaElectricityBillCalculatorTool />;
+    case 'property-stamp-duty-calculator':
+      return <PropertyStampDutyCalculatorTool />;
+    case 'freelancer-profit-calculator':
+      return <FreelancerProfitCalculatorTool />;
+    case 'land-area-calculator':
+      return <LandAreaCalculatorTool />;
     default:
       return <CalculatorPadTool scientific={false} />;
   }
