@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { showToast } from '../../../utils/toast.js';
 
 interface GlassPreset {
   id: string;
@@ -98,23 +99,9 @@ export default function CssGlassmorphismGenerator() {
   const [gradAngle, setGradAngle] = useState<number>(PRESETS[0].gradAngle);
   const [activePreset, setActivePreset] = useState<string>(PRESETS[0].id);
   const [copied, setCopied] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
 
   // Sync SEO metadata when mounted standalone
   useEffect(() => {
@@ -257,7 +244,7 @@ export default function CssGlassmorphismGenerator() {
   })();
 
   return (
-    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--bg-card:#FFFFFF] dark:[--bg-card:#0D1424] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
@@ -288,7 +275,7 @@ export default function CssGlassmorphismGenerator() {
                   className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                     selected
                       ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/35 ring-2 ring-emerald-500/20'
-                      : 'border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] hover:border-emerald-400/60'
+                      : 'border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm hover:border-emerald-400/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -360,7 +347,7 @@ export default function CssGlassmorphismGenerator() {
             </div>
 
             {/* Auto-Generated CSS Code Box */}
-            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
                 <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   Generated CSS Code
@@ -381,7 +368,7 @@ export default function CssGlassmorphismGenerator() {
 
           {/* Right: Controls Panel */}
           <aside className="lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-5">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-5 space-y-5">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Customize Glass &amp; Gradient
               </h2>
@@ -555,17 +542,6 @@ export default function CssGlassmorphismGenerator() {
           </aside>
         </div>
       </div>
-
-      {/* Bottom Toast Notification (2s auto-dismiss) */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
-        >
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

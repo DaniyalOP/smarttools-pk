@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { showToast } from '../../../utils/toast.js';
 
 interface JsonErrorInfo {
   message: string;
@@ -137,20 +138,6 @@ export default function JsonValidatorFormatter() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [mobileTab, setMobileTab] = useState<'input' | 'output'>('input');
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
 
   // Sync SEO title and meta description when mounted as a standalone page
   useEffect(() => {
@@ -265,7 +252,7 @@ export default function JsonValidatorFormatter() {
   };
 
   return (
-    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--bg-card:#FFFFFF] dark:[--bg-card:#0D1424] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
@@ -281,7 +268,7 @@ export default function JsonValidatorFormatter() {
         </header>
 
         {/* Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -378,7 +365,7 @@ export default function JsonValidatorFormatter() {
 
         {/* Mobile Tab Switcher (<768px) */}
         <div
-          className="grid grid-cols-2 gap-1 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-1 md:hidden"
+          className="grid grid-cols-2 gap-1 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-1 md:hidden"
           role="tablist"
           aria-label="JSON Editor View"
         >
@@ -416,7 +403,7 @@ export default function JsonValidatorFormatter() {
           <div
             className={`${
               mobileTab === 'input' ? 'flex' : 'hidden'
-            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden`}
+            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden`}
           >
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
               <label htmlFor="jvf-input" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
@@ -456,7 +443,7 @@ export default function JsonValidatorFormatter() {
           <div
             className={`${
               mobileTab === 'output' ? 'flex' : 'hidden'
-            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden`}
+            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden`}
           >
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
               <label htmlFor="jvf-output" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
@@ -479,7 +466,7 @@ export default function JsonValidatorFormatter() {
         </div>
 
         {/* Simple Reference Footer */}
-        <section className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+        <section className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <h2 className="text-base font-bold text-[var(--text-main)]">
             Private Browser-Based JSON Processing
           </h2>
@@ -488,17 +475,6 @@ export default function JsonValidatorFormatter() {
           </p>
         </section>
       </div>
-
-      {/* Bottom Toast Notification (2s auto-dismiss) */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
-        >
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

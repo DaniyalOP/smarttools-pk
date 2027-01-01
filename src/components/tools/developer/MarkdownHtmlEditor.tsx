@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { showToast } from '../../../utils/toast.js';
 import {
   Bold,
   Check,
@@ -777,19 +778,11 @@ export default function MarkdownHtmlEditor() {
   const [syncScroll, setSyncScroll] = useState<boolean>(true);
   const [copiedHtml, setCopiedHtml] = useState<boolean>(false);
   const [mobileTab, setMobileTab] = useState<'input' | 'preview'>('input');
-  const [toast, setToast] = useState<string | null>(null);
 
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const activeScroller = useRef<'editor' | 'preview' | null>(null);
   const scrollResetTimer = useRef<number | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
-  };
 
   // Sync SEO metadata when mounted standalone
   useEffect(() => {
@@ -815,9 +808,6 @@ export default function MarkdownHtmlEditor() {
       }
       if (scrollResetTimer.current !== null) {
         window.clearTimeout(scrollResetTimer.current);
-      }
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
@@ -979,7 +969,7 @@ export default function MarkdownHtmlEditor() {
     'inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-200 dark:hover:border-[#1B263B] hover:bg-white dark:hover:bg-[#0D1424] transition-colors cursor-pointer';
 
   return (
-    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--bg-card:#FFFFFF] dark:[--bg-card:#0D1424] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-5">
         {/* Header */}
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -998,7 +988,7 @@ export default function MarkdownHtmlEditor() {
             <button
               type="button"
               onClick={handleCopyHtml}
-              className="inline-flex items-center gap-1.5 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] hover:border-emerald-500/60 px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] hover:border-emerald-500/60 px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
             >
               {copiedHtml ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
               {copiedHtml ? 'Copied HTML' : 'Copy HTML'}
@@ -1015,7 +1005,7 @@ export default function MarkdownHtmlEditor() {
         </header>
 
         {/* Main Editor Card */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm">
           {/* Formatting Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/90 dark:bg-[#0A101D] px-3 py-2">
             <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Markdown formatting toolbar">
@@ -1178,7 +1168,7 @@ export default function MarkdownHtmlEditor() {
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              Markdown Input
+              Input
             </button>
             <button
               type="button"
@@ -1191,7 +1181,7 @@ export default function MarkdownHtmlEditor() {
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              {rightView === 'preview' ? 'Live Preview' : 'HTML Output'}
+              Output
             </button>
           </div>
 
@@ -1199,7 +1189,7 @@ export default function MarkdownHtmlEditor() {
           <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-[#1B263B]">
             {/* Left Pane: Markdown Input */}
             <div className={`${mobileTab === 'input' ? 'flex' : 'hidden'} md:flex flex-col min-w-0`}>
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1B263B]/70 bg-white dark:bg-[#0D1424] px-4 py-2">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1B263B]/70 bg-[var(--bg-card)] px-4 py-2">
                 <label
                   htmlFor="md-editor-input"
                   className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
@@ -1219,13 +1209,13 @@ export default function MarkdownHtmlEditor() {
                 onKeyDown={handleEditorKeyDown}
                 spellCheck={false}
                 placeholder="Start writing Markdown here..."
-                className="h-[460px] md:h-[580px] w-full resize-none bg-white dark:bg-[#0D1424] p-4 sm:p-5 font-mono text-sm leading-6 text-[var(--text-main)] placeholder:text-slate-400 focus:outline-none"
+                className="h-[460px] md:h-[580px] w-full resize-none bg-[var(--bg-card)] p-4 sm:p-5 font-mono text-sm leading-6 text-[var(--text-main)] placeholder:text-slate-400 focus:outline-none"
               />
             </div>
 
             {/* Right Pane: HTML Live Preview / Raw HTML Source */}
             <div className={`${mobileTab === 'preview' ? 'flex' : 'hidden'} md:flex flex-col min-w-0`}>
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1B263B]/70 bg-white dark:bg-[#0D1424] px-4 py-1.5">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1B263B]/70 bg-[var(--bg-card)] px-4 py-1.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {rightView === 'preview' ? 'HTML Live Preview' : 'Generated HTML'}
                 </span>
@@ -1235,7 +1225,7 @@ export default function MarkdownHtmlEditor() {
                     onClick={() => setRightView('preview')}
                     className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                       rightView === 'preview'
-                        ? 'bg-white dark:bg-[#0D1424] text-[var(--primary-color)] shadow-sm'
+                        ? 'bg-[var(--bg-card)] text-[var(--primary-color)] shadow-sm'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
                   >
@@ -1247,7 +1237,7 @@ export default function MarkdownHtmlEditor() {
                     onClick={() => setRightView('html')}
                     className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                       rightView === 'html'
-                        ? 'bg-white dark:bg-[#0D1424] text-[var(--primary-color)] shadow-sm'
+                        ? 'bg-[var(--bg-card)] text-[var(--primary-color)] shadow-sm'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
                   >
@@ -1292,17 +1282,6 @@ export default function MarkdownHtmlEditor() {
           <span>100% browser-based · Raw HTML is safely escaped</span>
         </footer>
       </div>
-
-      {/* Bottom Toast Notification (2s auto-dismiss) */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
-        >
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

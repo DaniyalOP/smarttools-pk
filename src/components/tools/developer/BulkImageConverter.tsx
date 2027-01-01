@@ -1,4 +1,5 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { showToast } from '../../../utils/toast.js';
 
 type OutputFormat = 'webp' | 'avif' | 'png' | 'jpeg';
 
@@ -185,24 +186,10 @@ export default function BulkImageConverter() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isZipping, setIsZipping] = useState<boolean>(false);
   const [avifNote, setAvifNote] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerUrlRef = useRef<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
 
   // Sync SEO metadata when mounted standalone
   useEffect(() => {
@@ -438,7 +425,7 @@ export default function BulkImageConverter() {
     doneCount > 0 && totalOrig > 0 ? ((totalOrig - totalOut) / totalOrig) * 100 : 0;
 
   return (
-    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--bg-card:#FFFFFF] dark:[--bg-card:#0D1424] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
@@ -454,7 +441,7 @@ export default function BulkImageConverter() {
         </header>
 
         {/* Controls Bar */}
-        <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-5">
+        <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-5 space-y-5">
           <div className="grid gap-5 md:grid-cols-12 items-end">
             {/* Output Format Selector */}
             <div className="md:col-span-5 space-y-2">
@@ -567,7 +554,7 @@ export default function BulkImageConverter() {
 
         {/* Queue Summary & Download ZIP */}
         {items.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm px-4 py-3">
             <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 tabular-nums">
               <strong>{doneCount}</strong> of <strong>{items.length}</strong> converted
               {doneCount > 0 && (
@@ -603,7 +590,7 @@ export default function BulkImageConverter() {
 
         {/* Batch Queue Table */}
         {items.length > 0 && (
-          <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+          <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs sm:text-sm">
                 <thead className="border-b border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] text-slate-600 dark:text-slate-300">
@@ -696,17 +683,6 @@ export default function BulkImageConverter() {
           </div>
         )}
       </div>
-
-      {/* Bottom Toast Notification (2s auto-dismiss) */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
-        >
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

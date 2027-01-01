@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { showToast } from '../../../utils/toast.js';
 
 type RegexFlag = 'g' | 'i' | 'm' | 's' | 'u';
 
@@ -112,20 +113,6 @@ export default function RegexTesterDebugger() {
     testString: string;
   }>({ pattern: PRESETS[0].pattern, flags: ['g'], testString: PRESETS[0].sample });
   const [isDebouncing, setIsDebouncing] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
 
   // Debounce regex execution & highlighting by 300ms to prevent UI jank on every keystroke
   useEffect(() => {
@@ -321,7 +308,7 @@ export default function RegexTesterDebugger() {
   }, [debounced.testString, evaluation.error, evaluation.matches]);
 
   return (
-    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--bg-card:#FFFFFF] dark:[--bg-card:#0D1424] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
@@ -340,7 +327,7 @@ export default function RegexTesterDebugger() {
           {/* Main Workspace */}
           <div className="lg:col-span-8 space-y-5">
             {/* Pattern & Flags Card */}
-            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-4 sm:p-5 space-y-4">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-4 sm:p-5 space-y-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="rtd-pattern" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
@@ -451,7 +438,7 @@ export default function RegexTesterDebugger() {
             ) : (
               <div
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] px-4 py-2.5 text-xs sm:text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm px-4 py-2.5 text-xs sm:text-sm"
               >
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
                   Matches Found:{' '}
@@ -469,7 +456,7 @@ export default function RegexTesterDebugger() {
             )}
 
             {/* Test String Input */}
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
                 <label htmlFor="rtd-test" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   Test String Input
@@ -490,7 +477,7 @@ export default function RegexTesterDebugger() {
             </div>
 
             {/* Real-Time Match Highlighting Preview */}
-            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
                 <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   Real-Time Match Highlighting
@@ -523,7 +510,7 @@ export default function RegexTesterDebugger() {
             </div>
 
             {/* Match Groups Table */}
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm overflow-hidden">
               <div className="border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
                 <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   Match Groups Table
@@ -601,7 +588,7 @@ export default function RegexTesterDebugger() {
 
           {/* Quick Reference Cheat Sheet Sidebar */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-4 sm:p-5 space-y-4 lg:sticky lg:top-20">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-[var(--bg-card)] shadow-sm p-4 sm:p-5 space-y-4 lg:sticky lg:top-20">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Quick Reference Cheat Sheet
@@ -641,17 +628,6 @@ export default function RegexTesterDebugger() {
           </aside>
         </div>
       </div>
-
-      {/* Bottom Toast Notification (2s auto-dismiss) */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
-        >
-          {toast}
-        </div>
-      )}
     </div>
   );
 }
