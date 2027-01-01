@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 type RegexFlag = 'g' | 'i' | 'm' | 's' | 'u';
 
@@ -106,6 +106,36 @@ export default function RegexTesterDebugger() {
   const [pattern, setPattern] = useState<string>(PRESETS[0].pattern);
   const [flags, setFlags] = useState<RegexFlag[]>(['g']);
   const [testString, setTestString] = useState<string>(PRESETS[0].sample);
+  const [debounced, setDebounced] = useState<{
+    pattern: string;
+    flags: RegexFlag[];
+    testString: string;
+  }>({ pattern: PRESETS[0].pattern, flags: ['g'], testString: PRESETS[0].sample });
+  const [isDebouncing, setIsDebouncing] = useState<boolean>(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Debounce regex execution & highlighting by 300ms to prevent UI jank on every keystroke
+  useEffect(() => {
+    setIsDebouncing(true);
+    const timer = window.setTimeout(() => {
+      setDebounced({ pattern, flags, testString });
+      setIsDebouncing(false);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [pattern, flags, testString]);
 
   useEffect(() => {
     const prevTitle = document.title;
@@ -132,6 +162,7 @@ export default function RegexTesterDebugger() {
   }, []);
 
   const flagString = useMemo(() => flags.join(''), [flags]);
+  const debouncedFlagString = useMemo(() => debounced.flags.join(''), [debounced.flags]);
 
   const toggleFlag = (f: RegexFlag) => {
     setFlags((prev) =>
@@ -143,6 +174,23 @@ export default function RegexTesterDebugger() {
     setPattern((prev) => prev + token);
   };
 
+  const handleCopyText = async (text: string, label: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+    }
+    showToast(`✅ ${label}`);
+  };
+
   const evaluation = useMemo<{
     matches: MatchEntry[];
     error: string | null;
@@ -150,20 +198,20 @@ export default function RegexTesterDebugger() {
     maxGroupCount: number;
     namedGroupKeys: string[];
   }>(() => {
-    if (!pattern) {
+    if (!debounced.pattern) {
       return { matches: [], error: null, truncated: false, maxGroupCount: 0, namedGroupKeys: [] };
     }
 
     try {
-      const regex = new RegExp(pattern, flagString);
+      const regex = new RegExp(debounced.pattern, debouncedFlagString);
       const matches: MatchEntry[] = [];
       let truncated = false;
       let maxGroupCount = 0;
       const namedSet = new Set<string>();
 
-      if (flags.includes('g')) {
+      if (debounced.flags.includes('g')) {
         let m: RegExpExecArray | null;
-        while ((m = regex.exec(testString)) !== null) {
+        while ((m = regex.exec(debounced.testString)) !== null) {
           if (matches.length >= MAX_MATCHES) {
             truncated = true;
             break;
@@ -184,11 +232,11 @@ export default function RegexTesterDebugger() {
           // Guard against zero-length match infinite loops
           if (m[0].length === 0) {
             regex.lastIndex += 1;
-            if (regex.lastIndex > testString.length) break;
+            if (regex.lastIndex > debounced.testString.length) break;
           }
         }
       } else {
-        const m = regex.exec(testString);
+        const m = regex.exec(debounced.testString);
         if (m) {
           const groups = m.slice(1);
           maxGroupCount = groups.length;
@@ -220,12 +268,12 @@ export default function RegexTesterDebugger() {
         namedGroupKeys: [],
       };
     }
-  }, [pattern, flagString, flags, testString]);
+  }, [debounced.pattern, debouncedFlagString, debounced.flags, debounced.testString]);
 
   const highlightedNodes = useMemo<ReactNode[]>(() => {
-    if (!testString) return [];
+    if (!debounced.testString) return [];
     if (evaluation.error || evaluation.matches.length === 0) {
-      return [testString];
+      return [debounced.testString];
     }
 
     const nodes: ReactNode[] = [];
@@ -234,7 +282,7 @@ export default function RegexTesterDebugger() {
     evaluation.matches.forEach((m, i) => {
       if (m.index < cursor) return;
       if (m.index > cursor) {
-        nodes.push(<span key={`t-${i}`}>{testString.slice(cursor, m.index)}</span>);
+        nodes.push(<span key={`t-${i}`}>{debounced.testString.slice(cursor, m.index)}</span>);
       }
 
       const colorClass =
@@ -265,26 +313,26 @@ export default function RegexTesterDebugger() {
       cursor = m.end;
     });
 
-    if (cursor < testString.length) {
-      nodes.push(<span key="tail">{testString.slice(cursor)}</span>);
+    if (cursor < debounced.testString.length) {
+      nodes.push(<span key="tail">{debounced.testString.slice(cursor)}</span>);
     }
 
     return nodes;
-  }, [testString, evaluation.error, evaluation.matches]);
+  }, [debounced.testString, evaluation.error, evaluation.matches]);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#0F172A] dark:bg-[#090C10] dark:text-[#F3F6F9]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Developer Tools · Native JS RegExp
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--primary-color)]">
+            Developer Tools · Native JS RegExp · 300ms Debounced
           </p>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-main)]">
             Free Online Regex Tester &amp; Cheat Sheet
           </h1>
           <p className="max-w-3xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            Test and debug regular expressions instantly in your browser with real-time match highlighting, interactive flags, capture groups, and a clickable reference cheat sheet.
+            Test and debug regular expressions instantly in your browser with debounced real-time match highlighting, interactive flags, capture groups, and a clickable reference cheat sheet.
           </p>
         </header>
 
@@ -292,22 +340,33 @@ export default function RegexTesterDebugger() {
           {/* Main Workspace */}
           <div className="lg:col-span-8 space-y-5">
             {/* Pattern & Flags Card */}
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-4 sm:p-5 space-y-4">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-4 sm:p-5 space-y-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="rtd-pattern" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                     Regular Expression Pattern
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPattern('');
-                      setTestString('');
-                    }}
-                    className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                  >
-                    Clear All
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={!pattern}
+                      onClick={() => handleCopyText(`/${pattern}/${flagString}`, 'Copied pattern!')}
+                      className="text-xs font-semibold text-[var(--primary-color)] hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Copy Pattern
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPattern('');
+                        setTestString('');
+                        showToast('🧹 Cleared!');
+                      }}
+                      className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center rounded-xl border border-slate-200 dark:border-[#1B263B] bg-slate-50 dark:bg-[#0A101D] px-3 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
@@ -431,17 +490,33 @@ export default function RegexTesterDebugger() {
             </div>
 
             {/* Real-Time Match Highlighting Preview */}
-            <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
+            <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
                 <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                   Real-Time Match Highlighting
                 </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Hover a match for index
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {isDebouncing ? 'Updating (300ms)...' : 'Hover a match for index'}
+                  </span>
+                  {evaluation.matches.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          evaluation.matches.map((m) => m.fullMatch).join('\n'),
+                          `Copied ${evaluation.matches.length} matches!`,
+                        )
+                      }
+                      className="text-xs font-semibold text-[var(--primary-color)] hover:underline cursor-pointer"
+                    >
+                      Copy Matches
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="min-h-[120px] whitespace-pre-wrap break-words bg-slate-50/40 dark:bg-[#090D16] p-4 font-mono text-xs sm:text-[13px] leading-7 text-slate-800 dark:text-slate-200">
-                {testString ? highlightedNodes : (
+                {debounced.testString ? highlightedNodes : (
                   <span className="text-slate-400">Enter a test string above to highlight matches...</span>
                 )}
               </div>
@@ -566,6 +641,17 @@ export default function RegexTesterDebugger() {
           </aside>
         </div>
       </div>
+
+      {/* Bottom Toast Notification (2s auto-dismiss) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

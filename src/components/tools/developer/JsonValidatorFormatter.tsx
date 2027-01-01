@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface JsonErrorInfo {
   message: string;
@@ -136,6 +136,21 @@ export default function JsonValidatorFormatter() {
   const [error, setError] = useState<JsonErrorInfo | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [mobileTab, setMobileTab] = useState<'input' | 'output'>('input');
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Sync SEO title and meta description when mounted as a standalone page
   useEffect(() => {
@@ -196,6 +211,8 @@ export default function JsonValidatorFormatter() {
         setSuccessMsg(
           `Valid JSON minified: ${formatBytesSimple(origBytes)} → ${formatBytesSimple(stats.bytes)} (${savedPct.toFixed(1)}% smaller).`,
         );
+        setMobileTab('output');
+        showToast('⚡ Minified!');
       } else {
         const spacer = indent === 'tab' ? '\t' : Number(indent);
         const pretty = JSON.stringify(parsed, null, spacer);
@@ -206,11 +223,15 @@ export default function JsonValidatorFormatter() {
             ? `Valid JSON! Root type: ${stats.rootType} · Keys: ${stats.keys} · Depth: ${stats.maxDepth} · Size: ${formatBytesSimple(stats.bytes)}.`
             : `Formatted successfully (${stats.keys} keys, depth ${stats.maxDepth}, ${formatBytesSimple(stats.bytes)}).`,
         );
+        setMobileTab('output');
+        showToast(mode === 'validate' ? '✅ Valid JSON!' : '✨ Formatted!');
       }
     } catch (e) {
       setOutput('');
       setSuccessMsg(null);
       setError(parseJsonError(input, e));
+      setMobileTab('input');
+      showToast('⚠️ Invalid JSON syntax');
     }
   };
 
@@ -218,10 +239,7 @@ export default function JsonValidatorFormatter() {
     if (!output) return;
     try {
       await navigator.clipboard.writeText(output);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback for older browsers / restricted clipboard contexts
       const temp = document.createElement('textarea');
       temp.value = output;
       temp.style.position = 'fixed';
@@ -230,9 +248,10 @@ export default function JsonValidatorFormatter() {
       temp.select();
       document.execCommand('copy');
       document.body.removeChild(temp);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
     }
+    setCopied(true);
+    showToast('✅ Copied!');
+    setTimeout(() => setCopied(false), 1800);
   };
 
   const handleClear = () => {
@@ -241,17 +260,19 @@ export default function JsonValidatorFormatter() {
     setError(null);
     setSuccessMsg(null);
     setCopied(false);
+    setMobileTab('input');
+    showToast('🗑️ Cleared!');
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#0F172A] dark:bg-[#090C10] dark:text-[#F3F6F9]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--primary-color)]">
             Developer Tools · Client-Side Only
           </p>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-main)]">
             Free Online JSON Validator &amp; Formatter
           </h1>
           <p className="max-w-3xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -260,19 +281,19 @@ export default function JsonValidatorFormatter() {
         </header>
 
         {/* Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handleAction('validate')}
-              className="inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center rounded-lg bg-[var(--primary-color)] hover:opacity-90 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-opacity cursor-pointer whitespace-nowrap"
             >
               Validate
             </button>
             <button
               type="button"
               onClick={() => handleAction('format')}
-              className="inline-flex items-center justify-center rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-600/90 hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
             >
               Format
             </button>
@@ -355,10 +376,48 @@ export default function JsonValidatorFormatter() {
           </div>
         )}
 
-        {/* Two-Pane Side-by-Side Editor */}
-        <div className="grid gap-4 lg:grid-cols-2">
+        {/* Mobile Tab Switcher (<768px) */}
+        <div
+          className="grid grid-cols-2 gap-1 rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-1 md:hidden"
+          role="tablist"
+          aria-label="JSON Editor View"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'input'}
+            onClick={() => setMobileTab('input')}
+            className={`rounded-lg py-2 text-xs font-bold transition-colors cursor-pointer ${
+              mobileTab === 'input'
+                ? 'bg-[var(--primary-color)] text-white'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Input ({inputMeta.lines})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'output'}
+            onClick={() => setMobileTab('output')}
+            className={`rounded-lg py-2 text-xs font-bold transition-colors cursor-pointer ${
+              mobileTab === 'output'
+                ? 'bg-[var(--primary-color)] text-white'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Output {output ? `(${output.split('\n').length})` : ''}
+          </button>
+        </div>
+
+        {/* Two-Pane Side-by-Side Editor (Desktop >=768px) / Tabbed View (Mobile <768px) */}
+        <div className="grid gap-4 md:grid-cols-2">
           {/* Left Pane: Raw JSON Input */}
-          <div className="flex flex-col rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+          <div
+            className={`${
+              mobileTab === 'input' ? 'flex' : 'hidden'
+            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden`}
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
               <label htmlFor="jvf-input" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                 Raw JSON Input
@@ -373,7 +432,7 @@ export default function JsonValidatorFormatter() {
                     setError(null);
                     setSuccessMsg(null);
                   }}
-                  className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="font-semibold text-[var(--primary-color)] hover:underline cursor-pointer"
                 >
                   Load Sample
                 </button>
@@ -389,12 +448,16 @@ export default function JsonValidatorFormatter() {
               spellCheck={false}
               rows={18}
               placeholder='Paste your raw JSON here, e.g. {"hello": "world"}'
-              className="w-full flex-1 resize-y bg-white dark:bg-[#0A101D] p-4 font-mono text-xs sm:text-[13px] leading-6 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500/40"
+              className="w-full flex-1 resize-y bg-white dark:bg-[#0A101D] p-4 font-mono text-xs sm:text-[13px] leading-6 text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500/40"
             />
           </div>
 
           {/* Right Pane: Formatted / Pretty JSON Output */}
-          <div className="flex flex-col rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden">
+          <div
+            className={`${
+              mobileTab === 'output' ? 'flex' : 'hidden'
+            } md:flex flex-col rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] overflow-hidden`}
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1B263B] bg-slate-50/80 dark:bg-[#0A101D] px-4 py-2.5">
               <label htmlFor="jvf-output" className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                 Formatted / Pretty JSON Output
@@ -410,14 +473,14 @@ export default function JsonValidatorFormatter() {
               spellCheck={false}
               rows={18}
               placeholder="Click Validate, Format, or Minify to see the output here..."
-              className="w-full flex-1 resize-y bg-slate-50/50 dark:bg-[#090D16] p-4 font-mono text-xs sm:text-[13px] leading-6 text-slate-900 dark:text-emerald-200 focus:outline-none"
+              className="w-full flex-1 resize-y bg-slate-50/50 dark:bg-[#090D16] p-4 font-mono text-xs sm:text-[13px] leading-6 text-[var(--text-main)] dark:text-emerald-200 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Simple Reference Footer */}
-        <section className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <section className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <h2 className="text-base font-bold text-[var(--text-main)]">
             Private Browser-Based JSON Processing
           </h2>
           <p className="leading-relaxed">
@@ -425,6 +488,17 @@ export default function JsonValidatorFormatter() {
           </p>
         </section>
       </div>
+
+      {/* Bottom Toast Notification (2s auto-dismiss) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

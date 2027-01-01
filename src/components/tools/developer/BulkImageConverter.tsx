@@ -37,11 +37,12 @@ const FORMAT_OPTIONS: FormatOption[] = [
 const WORKER_SCRIPT = `
 self.onmessage = async (event) => {
   const { id, file, mime, quality, fillWhite } = event.data;
+  let bitmap = null;
   try {
     if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
       throw new Error('OFFSCREEN_UNSUPPORTED');
     }
-    const bitmap = await createImageBitmap(file);
+    bitmap = await createImageBitmap(file);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('NO_2D_CONTEXT');
@@ -50,11 +51,12 @@ self.onmessage = async (event) => {
       ctx.fillRect(0, 0, bitmap.width, bitmap.height);
     }
     ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
     const blob = await canvas.convertToBlob({ type: mime, quality });
     self.postMessage({ id, ok: true, blob, width: canvas.width, height: canvas.height, actualMime: blob.type });
   } catch (err) {
     self.postMessage({ id, ok: false, error: err && err.message ? err.message : String(err) });
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') bitmap.close();
   }
 };
 `;
@@ -183,10 +185,24 @@ export default function BulkImageConverter() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isZipping, setIsZipping] = useState<boolean>(false);
   const [avifNote, setAvifNote] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerUrlRef = useRef<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Sync SEO metadata when mounted standalone
   useEffect(() => {
@@ -273,12 +289,14 @@ export default function BulkImageConverter() {
     if (items.length === 0 || isProcessing) return;
     setIsProcessing(true);
     setAvifNote(null);
+    showToast('🔄 Converting...');
 
     const opt = FORMAT_OPTIONS.find((f) => f.id === format)!;
     const normalizedQuality = Math.max(0, Math.min(1, quality / 100));
     const fillWhite = opt.id === 'jpeg';
     const worker = getWorker();
     let warnedFallback = false;
+    let successCount = 0;
 
     for (const current of items) {
       setItems((prev) =>
@@ -303,9 +321,11 @@ export default function BulkImageConverter() {
             );
             usedWorker = true;
           } catch {
+            await new Promise((r) => setTimeout(r, 0));
             result = await convertOnMainThread(current.file, opt.mime, normalizedQuality, fillWhite);
           }
         } else {
+          await new Promise((r) => setTimeout(r, 0));
           result = await convertOnMainThread(current.file, opt.mime, normalizedQuality, fillWhite);
         }
 
@@ -339,6 +359,7 @@ export default function BulkImageConverter() {
             };
           }),
         );
+        successCount += 1;
       } catch (e) {
         setItems((prev) =>
           prev.map((it) =>
@@ -355,12 +376,16 @@ export default function BulkImageConverter() {
     }
 
     setIsProcessing(false);
+    if (successCount > 0) {
+      showToast(`✅ Converted ${successCount} image${successCount === 1 ? '' : 's'}!`);
+    }
   };
 
   const handleDownloadZip = async () => {
     const doneItems = items.filter((it) => it.status === 'done' && it.outputBlob && it.outputName);
     if (doneItems.length === 0 || isZipping) return;
     setIsZipping(true);
+    showToast('🔄 Creating ZIP...');
     try {
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
@@ -382,6 +407,7 @@ export default function BulkImageConverter() {
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       triggerDownload(zipBlob, `converted-images-${format}.zip`);
+      showToast('💾 Downloaded ZIP!');
     } finally {
       setIsZipping(false);
     }
@@ -401,6 +427,7 @@ export default function BulkImageConverter() {
     });
     setItems([]);
     setAvifNote(null);
+    showToast('🗑️ Queue cleared!');
   };
 
   const selectedFormat = FORMAT_OPTIONS.find((f) => f.id === format)!;
@@ -411,14 +438,14 @@ export default function BulkImageConverter() {
     doneCount > 0 && totalOrig > 0 ? ((totalOrig - totalOut) / totalOrig) * 100 : 0;
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#0F172A] dark:bg-[#090C10] dark:text-[#F3F6F9]">
+    <div className="[--primary-color:#059669] dark:[--primary-color:#10b981] [--bg-dark:#F4F6F9] dark:[--bg-dark:#090C10] [--text-main:#0F172A] dark:[--text-main:#F3F6F9] [--border-radius:0.75rem] min-h-screen bg-[var(--bg-dark)] text-[var(--text-main)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Header */}
         <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--primary-color)]">
             Developer Tools · Canvas API + Web Workers
           </p>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-main)]">
             Free Bulk Image Converter - WebP, AVIF, PNG, JPG
           </h1>
           <p className="max-w-3xl text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -427,7 +454,7 @@ export default function BulkImageConverter() {
         </header>
 
         {/* Controls Bar */}
-        <div className="rounded-xl border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-5">
+        <div className="rounded-[var(--border-radius)] border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0D1424] p-5 space-y-5">
           <div className="grid gap-5 md:grid-cols-12 items-end">
             {/* Output Format Selector */}
             <div className="md:col-span-5 space-y-2">
@@ -643,8 +670,11 @@ export default function BulkImageConverter() {
                           {item.status === 'done' && item.outputBlob && item.outputName && (
                             <button
                               type="button"
-                              onClick={() => triggerDownload(item.outputBlob!, item.outputName!)}
-                              className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                              onClick={() => {
+                                triggerDownload(item.outputBlob!, item.outputName!);
+                                showToast('💾 Downloaded!');
+                              }}
+                              className="text-xs font-semibold text-[var(--primary-color)] hover:underline cursor-pointer"
                             >
                               Download
                             </button>
@@ -666,6 +696,17 @@ export default function BulkImageConverter() {
           </div>
         )}
       </div>
+
+      {/* Bottom Toast Notification (2s auto-dismiss) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-[var(--border-radius)] border border-emerald-500/40 bg-slate-900 dark:bg-[#11161D] px-4 py-2.5 text-sm font-semibold text-white shadow-xl pointer-events-none whitespace-nowrap"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
