@@ -7,6 +7,7 @@ import {
   FileText,
   FolderArchive,
   Image,
+  Landmark,
   Palette,
   Search,
   Sparkles,
@@ -30,6 +31,7 @@ const ICONS = {
   AudioLines,
   Video,
   FolderArchive,
+  Landmark,
   Sparkles,
 };
 

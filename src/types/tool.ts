@@ -12,6 +12,7 @@ export type CategorySlug =
   | 'video-tools'
   | 'file-tools'
   | 'data-tools'
+  | 'finance'
   | 'ai-studio';
 
 export type ToolStatus = 'live' | 'coming-soon' | 'limited';

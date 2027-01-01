@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { evaluateMathExpression } from '../../../utils/dataParsers';
 import { StatusBanner } from '../../ui/StatusBanner';
+import FbrSalaryTaxCalculatorTool from './FbrSalaryTaxCalculator';
 
 const inputCls =
   'h-10 w-full rounded-lg border border-slate-200 dark:border-[#1B263B] bg-white dark:bg-[#0A101D] px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums focus:border-blue-500 focus:outline-none';
@@ -756,6 +757,8 @@ export default function CalculatorToolsSuite({ slug }: { slug: string }) {
       return <FuelAverageCalcTool />;
     case 'electricity-bill-calculator':
       return <ElectricityBillCalcTool />;
+    case 'fbr-salary-tax-calculator':
+      return <FbrSalaryTaxCalculatorTool />;
     default:
       return <CalculatorPadTool scientific={false} />;
   }

@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/all-tools', label: 'All Tools' },
   { to: '/categories', label: 'Categories' },
+  { to: '/category/finance', label: 'Finance' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
   { to: '/admin', label: 'Admin' },

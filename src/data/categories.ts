@@ -119,6 +119,15 @@ export const CATEGORIES: CategoryDefinition[] = [
     accent: 'text-cyan-600 dark:text-cyan-400',
   },
   {
+    slug: 'finance',
+    name: 'Finance',
+    shortName: 'Finance',
+    description: 'Pakistan FBR salary tax, Zakat, loan EMI, GST, discount, and invoice calculators that run privately in your browser.',
+    metaDescription: 'Free Pakistan finance calculators for FBR salary tax 2026-27, Zakat, loan EMI, GST, discounts, and PKR invoices.',
+    iconName: 'Landmark',
+    accent: 'text-emerald-600 dark:text-emerald-400',
+  },
+  {
     slug: 'ai-studio',
     name: 'AI Studio ✨',
     shortName: 'AI Studio ✨',

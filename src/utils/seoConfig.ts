@@ -7,7 +7,7 @@ export const SITE_NAME = 'SmartTools PK';
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-export const OG_IMAGE_ALT = 'SmartTools PK – 148 Free Online Tools in One Place';
+export const OG_IMAGE_ALT = 'SmartTools PK – 149 Free Online Tools in One Place';
 
 export interface RouteSeoData {
   title: string;
@@ -226,6 +226,7 @@ const CATEGORY_TITLE_MAP: Record<string, string> = {
   'video-tools': 'Video Tools – Free Online Converters | SmartTools PK',
   'file-tools': 'File Tools – Free Online Utilities | SmartTools PK',
   'data-tools': 'Data Tools – Free Online Data Cleaners | SmartTools PK',
+  'finance': 'Finance Tools – Free Pakistan Tax & Money | SmartTools PK',
   'ai-studio': 'AI Studio – Smart Online Photo Tools | SmartTools PK',
 };
 
@@ -315,9 +316,9 @@ export function buildCategorySeo(category: CategoryDefinition, toolCount?: numbe
 
 export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
   '/': {
-    title: 'SmartTools PK – 148 Free Online Tools & Web Utilities',
+    title: 'SmartTools PK – 149 Free Online Tools & Web Utilities',
     description:
-      'Use 148 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning. Fast, private, browser-based utilities.',
+      'Use 149 free online tools for images, PDFs, text, code, calculators, finance, SEO, audio, video, and data cleaning. Fast, private browser utilities.',
     canonicalPath: '/',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -328,26 +329,26 @@ export const STATIC_PAGE_SEO: Record<string, RouteSeoData> = {
       applicationCategory: 'UtilitiesApplication',
       operatingSystem: 'All',
       description:
-        'Use 148 free online tools for images, PDFs, text, code, calculators, SEO, audio, video, and data cleaning directly in your browser.',
+        'Use 149 free online tools for images, PDFs, text, code, calculators, finance, SEO, audio, video, and data cleaning directly in your browser.',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     },
   },
   '/all-tools': {
-    title: 'All 148 Free Online Tools Directory | SmartTools PK',
+    title: 'All 149 Free Online Tools Directory | SmartTools PK',
     description:
-      'Browse and search all 148 free browser-based tools across 14 categories including Image, PDF, Text, Developer, Calculator, SEO, Audio, Video, and AI.',
+      'Browse and search all 149 free browser-based tools across 15 categories including Image, PDF, Text, Developer, Finance, Calculator, SEO, Audio & AI.',
     canonicalPath: '/all-tools',
   },
   '/categories': {
-    title: 'Browse All 14 Online Tool Categories | SmartTools PK',
+    title: 'Browse All 15 Online Tool Categories | SmartTools PK',
     description:
-      'Explore 14 utility categories on SmartTools PK: Image, PDF, Text, Developer, Calculators, Units, Color, Generators, SEO, Audio, Video, Files, Data & AI.',
+      'Explore 15 utility categories on SmartTools PK: Image, PDF, Text, Developer, Calculators, Finance, Units, Color, Generators, SEO, Audio, Video & AI.',
     canonicalPath: '/categories',
   },
   '/about': {
     title: 'About SmartTools PK – Fast Private Online Utilities',
     description:
-      'Learn how SmartTools PK delivers 148 free browser-based online utilities with privacy-first local processing, clear limits, and zero hidden uploads.',
+      'Learn how SmartTools PK delivers 149 free browser-based online utilities with privacy-first local processing, clear limits, and zero hidden uploads.',
     canonicalPath: '/about',
   },
   '/contact': {

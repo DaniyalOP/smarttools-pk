@@ -132,6 +132,7 @@ function wrapPageShell(innerHtml: string): string {
     `<a href="/" class="font-bold text-emerald-600 dark:text-emerald-400">${SITE_NAME}</a>`,
     `<a href="/all-tools" class="hover:underline">All Tools</a>`,
     `<a href="/categories" class="hover:underline">Categories</a>`,
+    `<a href="/category/finance" class="hover:underline">Finance</a>`,
     `<a href="/about" class="hover:underline">About</a>`,
     `<a href="/faq" class="hover:underline">FAQ</a>`,
     `<a href="/contact" class="hover:underline">Contact</a>`,

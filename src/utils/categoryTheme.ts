@@ -128,6 +128,15 @@ export const CATEGORY_VISUALS: Record<CategorySlug, CategoryVisualTheme> = {
     neonGlow: 'rgba(6, 182, 212, 0.42)',
     neonBottom: '#0891b2',
   },
+  'finance': {
+    iconBoxBg: 'bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600',
+    iconShadow: '0 4px 0 #047857, 0 8px 16px -4px rgba(16,185,129,0.68), inset 0 1px 0 rgba(255,255,255,0.45)',
+    countColor: 'text-emerald-600 dark:text-emerald-300',
+    cardBg: 'bg-gradient-to-b from-emerald-50/90 to-white dark:from-[#0c291f] dark:to-[#081d16]',
+    cardBorder: 'border-emerald-400/75 dark:border-emerald-400/60',
+    neonGlow: 'rgba(16, 185, 129, 0.42)',
+    neonBottom: '#059669',
+  },
   'ai-studio': {
     iconBoxBg: 'bg-gradient-to-br from-violet-400 via-purple-500 to-fuchsia-600',
     iconShadow: '0 4px 0 #6d28d9, 0 8px 16px -4px rgba(168,85,247,0.68), inset 0 1px 0 rgba(255,255,255,0.48)',
