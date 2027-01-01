@@ -235,6 +235,11 @@ const EXACT_TITLE_SLUGS = new Set([
   'property-stamp-duty-calculator',
   'freelancer-profit-calculator',
   'land-area-calculator',
+  'json-validator-formatter',
+  'regex-tester-debugger',
+  'css-glassmorphism-generator',
+  'bulk-image-converter',
+  'markdown-html-editor',
 ]);
 
 export function buildToolSeo(tool: ToolDefinition): RouteSeoData {

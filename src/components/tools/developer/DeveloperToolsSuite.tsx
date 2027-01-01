@@ -4,6 +4,11 @@ import { formatHtml, formatXml, minifyCss, minifyJsConservative } from '../../..
 import { formatBytes, triggerTextDownload } from '../../../utils/format';
 import { CopyButton } from '../../ui/CopyButton';
 import { StatusBanner } from '../../ui/StatusBanner';
+import BulkImageConverter from './BulkImageConverter';
+import CssGlassmorphismGenerator from './CssGlassmorphismGenerator';
+import JsonValidatorFormatter from './JsonValidatorFormatter';
+import MarkdownHtmlEditor from './MarkdownHtmlEditor';
+import RegexTesterDebugger from './RegexTesterDebugger';
 
 const btnPrimary =
   'inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer whitespace-nowrap';
@@ -460,6 +465,16 @@ export default function DeveloperToolsSuite({ slug }: { slug: string }) {
       return <TimestampTool />;
     case 'jwt-decoder':
       return <JwtDecoderTool />;
+    case 'json-validator-formatter':
+      return <JsonValidatorFormatter />;
+    case 'regex-tester-debugger':
+      return <RegexTesterDebugger />;
+    case 'css-glassmorphism-generator':
+      return <CssGlassmorphismGenerator />;
+    case 'bulk-image-converter':
+      return <BulkImageConverter />;
+    case 'markdown-html-editor':
+      return <MarkdownHtmlEditor />;
     default:
       return <JsonTool slug="json-formatter" />;
   }
