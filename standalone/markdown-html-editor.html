@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Markdown to HTML Live Editor</title>
+  <meta name="description" content="Write Markdown and see live HTML preview. Export clean HTML code instantly. No signup required." />
+  <style>
+    :root {
+      --bg: #090c10;
+      --card: #0d1424;
+      --sub: #0a101d;
+      --border: #1b263b;
+      --text: #f3f6f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #34d399;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      max-width: 680px;
+      color: #cbd5e1;
+      font-size: 15px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #047857; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--sub);
+      border-bottom: 1px solid var(--border);
+    }
+    .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .tb-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tb-btn:hover {
+      background: var(--card);
+      border-color: var(--border);
+    }
+    .tb-btn.active {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 900px) {
+      .split { grid-template-columns: 1fr; }
+      .pane + .pane { border-left: none !important; border-top: 1px solid var(--border); }
+    }
+    .pane + .pane { border-left: 1px solid var(--border); }
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-bottom: 1px solid rgba(27, 38, 59, 0.8);
+      background: var(--card);
+    }
+    .pane-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .stats {
+      font-size: 11px;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+    }
+    textarea#md-input {
+      width: 100%;
+      height: 560px;
+      border: none;
+      resize: none;
+      padding: 18px;
+      background: var(--card);
+      color: #f1f5f9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.65;
+      outline: none;
+      display: block;
+    }
+    .preview-pane {
+      height: 560px;
+      overflow-y: auto;
+      padding: 22px;
+      background: rgba(9, 12, 16, 0.65);
+    }
+    .preview-pane.code-mode {
+      background: #020617;
+      padding: 18px;
+    }
+    .view-tabs {
+      display: inline-flex;
+      background: var(--sub);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .view-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .view-tab.active {
+      background: var(--card);
+      color: #34d399;
+    }
+    /* Preview Typography */
+    .md-render h1, .md-render h2, .md-render h3, .md-render h4 {
+      color: #fff;
+      margin: 1.25em 0 0.5em;
+      line-height: 1.3;
+    }
+    .md-render h1 { font-size: 1.75rem; margin-top: 0.2em; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .md-render h2 { font-size: 1.35rem; border-bottom: 1px solid rgba(27, 38, 59, 0.7); padding-bottom: 6px; }
+    .md-render p { color: #cbd5e1; margin: 0.8em 0; }
+    .md-render a { color: #34d399; text-decoration: underline; }
+    .md-render code {
+      background: #1e293b;
+      color: #6ee7b7;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+    .md-render pre {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+    .md-render pre code {
+      background: transparent;
+      padding: 0;
+      color: #6ee7b7;
+      font-size: 13px;
+    }
+    .md-render blockquote {
+      margin: 1em 0;
+      padding: 8px 16px;
+      border-left: 4px solid var(--accent);
+      background: rgba(16, 185, 129, 0.08);
+      color: #cbd5e1;
+      font-style: italic;
+      border-radius: 0 8px 8px 0;
+    }
+    .md-render ul, .md-render ol { color: #cbd5e1; padding-left: 22px; }
+    .md-render li { margin: 4px 0; }
+    .md-render li.task { list-style: none; margin-left: -20px; display: flex; align-items: center; gap: 8px; }
+    .md-render hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    .md-render table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+    .md-render th, .md-render td { border: 1px solid var(--border); padding: 8px 12px; color: #cbd5e1; }
+    .md-render th { background: var(--sub); color: #fff; }
+    .md-render img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    pre.raw-html {
+      margin: 0;
+      color: #6ee7b7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <p class="eyebrow">Developer Tools · Client-Side Only</p>
+        <h1>Free Markdown to HTML Live Editor</h1>
+        <p class="subtitle">Write Markdown and see live HTML preview with synchronized scrolling. Export clean, safe HTML code instantly with no signup required.</p>
+      </div>
+      <div class="actions">
+        <button id="copy-btn" class="btn" type="button">Copy HTML</button>
+        <button id="export-btn" class="btn btn-primary" type="button">Export HTML</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="tool-group" role="toolbar" aria-label="Markdown formatting toolbar">
+          <button class="tb-btn" data-action="heading" type="button" title="Heading">H2</button>
+          <button class="tb-btn" data-action="bold" type="button" title="Bold (Ctrl+B)">Bold</button>
+          <button class="tb-btn" data-action="italic" type="button" title="Italic (Ctrl+I)">Italic</button>
+          <span class="sep"></span>
+          <button class="tb-btn" data-action="link" type="button" title="Link (Ctrl+K)">Link</button>
+          <button class="tb-btn" data-action="image" type="button" title="Image">Image</button>
+          <button class="tb-btn" data-action="code" type="button" title="Inline Code">Code</button>
+          <button class="tb-btn" data-action="codeblock" type="button" title="Code Block">Block</button>
+          <span class="sep"></span>
+          <button class="tb-btn" data-action="ul" type="button" title="Bullet List">List</button>
+          <button class="tb-btn" data-action="ol" type="button" title="Ordered List">1. List</button>
+          <button class="tb-btn" data-action="quote" type="button" title="Blockquote">Quote</button>
+        </div>
+        <div class="tool-group">
+          <button id="sync-btn" class="tb-btn active" type="button" aria-pressed="true">Sync Scroll: On</button>
+          <button id="sample-btn" class="tb-btn" type="button">Sample</button>
+          <button id="clear-btn" class="tb-btn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="pane">
+          <div class="pane-head">
+            <label for="md-input" class="pane-label">Markdown Input</label>
+            <span id="stats" class="stats">0 lines · 0 words</span>
+          </div>
+          <textarea id="md-input" spellcheck="false" placeholder="Start writing Markdown here..."></textarea>
+        </div>
+
+        <div class="pane">
+          <div class="pane-head">
+            <span id="right-label" class="pane-label">HTML Live Preview</span>
+            <div class="view-tabs">
+              <button id="tab-preview" class="view-tab active" type="button">Preview</button>
+              <button id="tab-html" class="view-tab" type="button">HTML</button>
+            </div>
+          </div>
+          <div id="preview-pane" class="preview-pane"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Shortcuts: Ctrl/Cmd + B (Bold), Ctrl/Cmd + I (Italic), Ctrl/Cmd + K (Link), Tab (Indent)</span>
+      <span>100% browser-based · Raw HTML is safely escaped</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const SAMPLE = `# Welcome to SmartTools Markdown Editor
+
+Write **Markdown** on the left and watch the *live HTML preview* update instantly on the right.
+
+## Features
+
+- **Split view** with optional Sync Scroll
+- **Toolbar buttons** for bold, italic, links, images, code, and lists
+- **Safe browser rendering** — raw HTML tags are escaped as plain text
+- **Instant HTML export** with no signup required
+
+> Inline \`const mode = "live";\` and safe links like [CommonMark](https://commonmark.org/help/) work out of the box.
+
+\`\`\`javascript
+function hello(name) {
+  return \`Hello, \${name}!\`;
+}
+\`\`\`
+
+- [x] Write Markdown
+- [x] Verify live preview
+- [ ] Export HTML
+
+| Syntax | Result |
+| :--- | ---: |
+| \`**bold**\` | **bold** |
+| \`*italic*\` | *italic* |
+`;
+
+      const input = document.getElementById('md-input');
+      const previewPane = document.getElementById('preview-pane');
+      const statsEl = document.getElementById('stats');
+      const rightLabel = document.getElementById('right-label');
+      const syncBtn = document.getElementById('sync-btn');
+      const copyBtn = document.getElementById('copy-btn');
+      const exportBtn = document.getElementById('export-btn');
+      const tabPreview = document.getElementById('tab-preview');
+      const tabHtml = document.getElementById('tab-html');
+
+      let rightView = 'preview';
+      let syncScroll = true;
+      let activeScroller = null;
+      let scrollTimer = null;
+      let lastGeneratedHtml = '';
+
+      function sanitizeUrl(raw, allowMailto) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return null;
+        if (trimmed.startsWith('#') || trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
+          return trimmed;
+        }
+        if (/[\u0000-\u001F\u007F]/.test(trimmed)) return null;
+        const lower = trimmed.toLowerCase();
+        if (lower.startsWith('https://') || lower.startsWith('http://')) {
+          try {
+            const u = new URL(trimmed);
+            if (u.protocol === 'https:' || u.protocol === 'http:') return trimmed;
+          } catch (_) { return null; }
+        }
+        if (allowMailto && lower.startsWith('mailto:')) return trimmed;
+        if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
+        return trimmed;
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function tokenizeInline(text) {
+        const tokens = [];
+        let i = 0;
+        const pushText = (c) => {
+          if (!c) return;
+          if (tokens.length && tokens[tokens.length - 1].type === 'text') {
+            tokens[tokens.length - 1].value += c;
+          } else {
+            tokens.push({ type: 'text', value: c });
+          }
+        };
+        while (i < text.length) {
+          if (text[i] === '\\' && i + 1 < text.length) {
+            pushText(text[i + 1]);
+            i += 2;
+            continue;
+          }
+          if (text[i] === '`') {
+            const end = text.indexOf('`', i + 1);
+            if (end !== -1) {
+              tokens.push({ type: 'code', value: text.slice(i + 1, end) });
+              i = end + 1;
+              continue;
+            }
+          }
+          if (text[i] === '!' && text[i + 1] === '[') {
+            const altEnd = text.indexOf(']', i + 2);
+            if (altEnd !== -1 && text[altEnd + 1] === '(') {
+              const urlEnd = text.indexOf(')', altEnd + 2);
+              if (urlEnd !== -1) {
+                const alt = text.slice(i + 2, altEnd);
+                const rawUrl = text.slice(altEnd + 2, urlEnd).trim().split(/\s+/)[0] || '';
+                const safeSrc = sanitizeUrl(rawUrl, false);
+                if (safeSrc) tokens.push({ type: 'image', src: safeSrc, alt });
+                else pushText('[Image blocked]');
+                i = urlEnd + 1;
+                continue;
+              }
+            }
+          }
+          if (text[i] === '[') {
+            const lEnd = text.indexOf(']', i + 1);
+            if (lEnd !== -1 && text[lEnd + 1] === '(') {
+              const urlEnd = text.indexOf(')', lEnd + 2);
+              if (urlEnd !== -1) {
+                const label = text.slice(i + 1, lEnd);
+                const rawUrl = text.slice(lEnd + 2, urlEnd).trim().split(/\s+/)[0] || '';
+                const safeHref = sanitizeUrl(rawUrl, true);
+                if (safeHref) {
+                  tokens.push({
+                    type: 'link',
+                    href: safeHref,
+                    external: /^https?:\/\//i.test(safeHref),
+                    children: tokenizeInline(label),
+                  });
+                } else pushText(label);
+                i = urlEnd + 1;
+                continue;
+              }
+            }
+          }
+          if (text.startsWith('***', i)) {
+            const end = text.indexOf('***', i + 3);
+            if (end > i + 3) {
+              tokens.push({ type: 'strong-em', children: tokenizeInline(text.slice(i + 3, end)) });
+              i = end + 3;
+              continue;
+            }
+          }
+          if (text.startsWith('**', i)) {
+            const end = text.indexOf('**', i + 2);
+            if (end > i + 2) {
+              tokens.push({ type: 'strong', children: tokenizeInline(text.slice(i + 2, end)) });
+              i = end + 2;
+              continue;
+            }
+          }
+          if (text.startsWith('~~', i)) {
+            const end = text.indexOf('~~', i + 2);
+            if (end > i + 2) {
+              tokens.push({ type: 'del', children: tokenizeInline(text.slice(i + 2, end)) });
+              i = end + 2;
+              continue;
+            }
+          }
+          if (text[i] === '*' && text[i + 1] && !/\s/.test(text[i + 1])) {
+            const end = text.indexOf('*', i + 1);
+            if (end > i + 1 && !/\s/.test(text[end - 1])) {
+              tokens.push({ type: 'em', children: tokenizeInline(text.slice(i + 1, end)) });
+              i = end + 1;
+              continue;
+            }
+          }
+          pushText(text[i]);
+          i += 1;
+        }
+        return tokens;
+      }
+
+      function splitRow(line) {
+        return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      }
+
+      function parseTableAligns(line) {
+        if (!line || (!line.includes('|') && !line.includes('-'))) return null;
+        const cells = splitRow(line);
+        const aligns = [];
+        for (const c of cells) {
+          if (!/^:?-{3,}:?$/.test(c)) return null;
+          aligns.push(c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : 'left');
+        }
+        return aligns;
+      }
+
+      function parseBlocks(src) {
+        const lines = src.replace(/\r\n?/g, '\n').split('\n');
+        const blocks = [];
+        let i = 0;
+        while (i < lines.length) {
+          const line = lines[i];
+          if (!line.trim()) { i++; continue; }
+          const fence = line.match(/^```([\w+-]*)\s*$/);
+          if (fence) {
+            const code = [];
+            i++;
+            while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
+            if (i < lines.length) i++;
+            blocks.push({ type: 'code', lang: fence[1] || '', content: code.join('\n') });
+            continue;
+          }
+          const h = line.match(/^(#{1,6})\s+(.*)$/);
+          if (h) {
+            blocks.push({ type: 'heading', level: h[1].length, tokens: tokenizeInline(h[2].trim()) });
+            i++;
+            continue;
+          }
+          if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+            blocks.push({ type: 'hr' });
+            i++;
+            continue;
+          }
+          if (/^\s*>\s?/.test(line)) {
+            const q = [];
+            while (i < lines.length && /^\s*>\s?/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ''));
+            blocks.push({ type: 'blockquote', blocks: parseBlocks(q.join('\n')) });
+            continue;
+          }
+          if (line.includes('|') && i + 1 < lines.length) {
+            const aligns = parseTableAligns(lines[i + 1]);
+            if (aligns) {
+              const headers = splitRow(line).map(tokenizeInline);
+              const cols = Math.max(headers.length, aligns.length);
+              while (aligns.length < cols) aligns.push('left');
+              const rows = [];
+              i += 2;
+              while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+                const cells = splitRow(lines[i++]).map(tokenizeInline);
+                while (cells.length < cols) cells.push([{ type: 'text', value: '' }]);
+                rows.push(cells.slice(0, cols));
+              }
+              blocks.push({ type: 'table', headers: headers.slice(0, cols), aligns, rows });
+              continue;
+            }
+          }
+          if (/^\s*[-*+]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+              const raw = lines[i++].replace(/^\s*[-*+]\s+/, '');
+              const t = raw.match(/^\[([ xX])\]\s+(.*)$/);
+              if (t) items.push({ checked: t[1].toLowerCase() === 'x', tokens: tokenizeInline(t[2]) });
+              else items.push({ tokens: tokenizeInline(raw) });
+            }
+            blocks.push({ type: 'ul', items });
+            continue;
+          }
+          if (/^\s*\d+\.\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+              items.push({ tokens: tokenizeInline(lines[i++].replace(/^\s*\d+\.\s+/, '')) });
+            }
+            blocks.push({ type: 'ol', items });
+            continue;
+          }
+          const para = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^```/.test(lines[i]) &&
+            !/^(#{1,6})\s+/.test(lines[i]) &&
+            !/^\s*>\s?/.test(lines[i]) &&
+            !/^\s*[-*+]\s+/.test(lines[i]) &&
+            !/^\s*\d+\.\s+/.test(lines[i])
+          ) {
+            para.push(lines[i++]);
+          }
+          blocks.push({ type: 'paragraph', tokens: tokenizeInline(para.join('\n')) });
+        }
+        return blocks;
+      }
+
+      // Build live preview purely with safe DOM nodes (never innerHTML)
+      function appendInlineNodes(parent, tokens) {
+        for (const t of tokens) {
+          if (t.type === 'text') {
+            const parts = t.value.split('\n');
+            parts.forEach((part, idx) => {
+              if (idx > 0) parent.appendChild(document.createElement('br'));
+              parent.appendChild(document.createTextNode(part));
+            });
+          } else if (t.type === 'code') {
+            const el = document.createElement('code');
+            el.textContent = t.value;
+            parent.appendChild(el);
+          } else if (t.type === 'strong' || t.type === 'em' || t.type === 'del') {
+            const el = document.createElement(t.type);
+            appendInlineNodes(el, t.children);
+            parent.appendChild(el);
+          } else if (t.type === 'strong-em') {
+            const s = document.createElement('strong');
+            const e = document.createElement('em');
+            appendInlineNodes(e, t.children);
+            s.appendChild(e);
+            parent.appendChild(s);
+          } else if (t.type === 'link') {
+            const a = document.createElement('a');
+            a.setAttribute('href', t.href);
+            if (t.external) {
+              a.setAttribute('target', '_blank');
+              a.setAttribute('rel', 'noopener noreferrer');
+            }
+            appendInlineNodes(a, t.children);
+            parent.appendChild(a);
+          } else if (t.type === 'image') {
+            const img = document.createElement('img');
+            img.setAttribute('src', t.src);
+            img.setAttribute('alt', t.alt);
+            img.setAttribute('loading', 'lazy');
+            parent.appendChild(img);
+          }
+        }
+      }
+
+      function renderBlocksToDom(parent, blocks) {
+        for (const b of blocks) {
+          if (b.type === 'heading') {
+            const el = document.createElement('h' + b.level);
+            appendInlineNodes(el, b.tokens);
+            parent.appendChild(el);
+          } else if (b.type === 'paragraph') {
+            const p = document.createElement('p');
+            appendInlineNodes(p, b.tokens);
+            parent.appendChild(p);
+          } else if (b.type === 'code') {
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.textContent = b.content;
+            pre.appendChild(code);
+            parent.appendChild(pre);
+          } else if (b.type === 'blockquote') {
+            const bq = document.createElement('blockquote');
+            renderBlocksToDom(bq, b.blocks);
+            parent.appendChild(bq);
+          } else if (b.type === 'hr') {
+            parent.appendChild(document.createElement('hr'));
+          } else if (b.type === 'ul' || b.type === 'ol') {
+            const list = document.createElement(b.type);
+            for (const item of b.items) {
+              const li = document.createElement('li');
+              if (item.checked !== undefined) {
+                li.className = 'task';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.checked = item.checked;
+                cb.disabled = true;
+                li.appendChild(cb);
+              }
+              const span = document.createElement('span');
+              appendInlineNodes(span, item.tokens);
+              li.appendChild(span);
+              list.appendChild(li);
+            }
+            parent.appendChild(list);
+          } else if (b.type === 'table') {
+            const table = document.createElement('table');
+            const thead = document.createElement('thead');
+            const htr = document.createElement('tr');
+            b.headers.forEach((h, i) => {
+              const th = document.createElement('th');
+              th.style.textAlign = b.aligns[i];
+              appendInlineNodes(th, h);
+              htr.appendChild(th);
+            });
+            thead.appendChild(htr);
+            table.appendChild(thead);
+            const tbody = document.createElement('tbody');
+            b.rows.forEach((row) => {
+              const tr = document.createElement('tr');
+              row.forEach((cell, i) => {
+                const td = document.createElement('td');
+                td.style.textAlign = b.aligns[i];
+                appendInlineNodes(td, cell);
+                tr.appendChild(td);
+              });
+              tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            parent.appendChild(table);
+          }
+        }
+      }
+
+      function inlineToHtml(tokens) {
+        return tokens.map((t) => {
+          if (t.type === 'text') return escapeHtml(t.value).replace(/\n/g, '<br />\n');
+          if (t.type === 'code') return `<code>${escapeHtml(t.value)}</code>`;
+          if (t.type === 'strong') return `<strong>${inlineToHtml(t.children)}</strong>`;
+          if (t.type === 'em') return `<em>${inlineToHtml(t.children)}</em>`;
+          if (t.type === 'strong-em') return `<strong><em>${inlineToHtml(t.children)}</em></strong>`;
+          if (t.type === 'del') return `<del>${inlineToHtml(t.children)}</del>`;
+          if (t.type === 'link') {
+            const attrs = t.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+            return `<a href="${escapeHtml(t.href)}"${attrs}>${inlineToHtml(t.children)}</a>`;
+          }
+          if (t.type === 'image') {
+            return `<img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.alt)}" loading="lazy" />`;
+          }
+          return '';
+        }).join('');
+      }
+
+      function blocksToHtml(blocks) {
+        return blocks.map((b) => {
+          if (b.type === 'heading') return `<h${b.level}>${inlineToHtml(b.tokens)}</h${b.level}>`;
+          if (b.type === 'paragraph') return `<p>${inlineToHtml(b.tokens)}</p>`;
+          if (b.type === 'code') {
+            const cls = b.lang ? ` class="language-${escapeHtml(b.lang)}"` : '';
+            return `<pre><code${cls}>${escapeHtml(b.content)}</code></pre>`;
+          }
+          if (b.type === 'blockquote') return `<blockquote>\n${blocksToHtml(b.blocks)}\n</blockquote>`;
+          if (b.type === 'hr') return '<hr />';
+          if (b.type === 'ul') {
+            return `<ul>\n${b.items.map((it) => {
+              const cb = it.checked !== undefined ? `<input type="checkbox" disabled${it.checked ? ' checked' : ''} /> ` : '';
+              return `  <li>${cb}${inlineToHtml(it.tokens)}</li>`;
+            }).join('\n')}\n</ul>`;
+          }
+          if (b.type === 'ol') {
+            return `<ol>\n${b.items.map((it) => `  <li>${inlineToHtml(it.tokens)}</li>`).join('\n')}\n</ol>`;
+          }
+          if (b.type === 'table') {
+            const ths = b.headers.map((h, i) => `      <th style="text-align: ${b.aligns[i]}">${inlineToHtml(h)}</th>`).join('\n');
+            const trs = b.rows.map((r) => `    <tr>\n${r.map((c, i) => `      <td style="text-align: ${b.aligns[i]}">${inlineToHtml(c)}</td>`).join('\n')}\n    </tr>`).join('\n');
+            return `<table>\n  <thead>\n    <tr>\n${ths}\n    </tr>\n  </thead>\n  <tbody>\n${trs}\n  </tbody>\n</table>`;
+          }
+          return '';
+        }).join('\n\n');
+      }
+
+      function render() {
+        const val = input.value;
+        const blocks = parseBlocks(val);
+        lastGeneratedHtml = blocksToHtml(blocks);
+
+        const trimmed = val.trim();
+        const words = trimmed ? trimmed.split(/\s+/).length : 0;
+        const lines = val ? val.split(/\r\n?|\n/).length : 0;
+        statsEl.textContent = `${lines} lines · ${words} words · ${val.length} chars`;
+
+        previewPane.replaceChildren();
+        if (rightView === 'preview') {
+          previewPane.classList.remove('code-mode');
+          rightLabel.textContent = 'HTML Live Preview';
+          const article = document.createElement('article');
+          article.className = 'md-render';
+          renderBlocksToDom(article, blocks);
+          previewPane.appendChild(article);
+        } else {
+          previewPane.classList.add('code-mode');
+          rightLabel.textContent = 'Generated HTML';
+          const pre = document.createElement('pre');
+          pre.className = 'raw-html';
+          const code = document.createElement('code');
+          code.textContent = lastGeneratedHtml || '<!-- HTML output appears here -->';
+          pre.appendChild(code);
+          previewPane.appendChild(pre);
+        }
+      }
+
+      function wrapSyntax(prefix, suffix, placeholder, blockStart) {
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        const selected = input.value.slice(start, end) || placeholder;
+        let before = input.value.slice(0, start);
+        if (blockStart && before && !before.endsWith('\n')) before += '\n';
+        input.value = before + prefix + selected + suffix + input.value.slice(end);
+        input.focus();
+        input.setSelectionRange(before.length + prefix.length, before.length + prefix.length + selected.length);
+        render();
+      }
+
+      document.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.getAttribute('data-action');
+          if (action === 'heading') wrapSyntax('## ', '', 'Heading', true);
+          else if (action === 'bold') wrapSyntax('**', '**', 'bold text');
+          else if (action === 'italic') wrapSyntax('*', '*', 'italic text');
+          else if (action === 'link') wrapSyntax('[', '](https://example.com)', 'link text');
+          else if (action === 'image') wrapSyntax('![', '](https://example.com/image.png)', 'alt text');
+          else if (action === 'code') wrapSyntax('`', '`', 'code');
+          else if (action === 'codeblock') wrapSyntax('```javascript\n', '\n```', '// code here', true);
+          else if (action === 'ul') wrapSyntax('- ', '', 'List item', true);
+          else if (action === 'ol') wrapSyntax('1. ', '', 'List item', true);
+          else if (action === 'quote') wrapSyntax('> ', '', 'Quote', true);
+        });
+      });
+
+      function doSyncScroll(source) {
+        if (!syncScroll || (activeScroller && activeScroller !== source)) return;
+        const from = source === 'editor' ? input : previewPane;
+        const to = source === 'editor' ? previewPane : input;
+        const fMax = from.scrollHeight - from.clientHeight;
+        const tMax = to.scrollHeight - to.clientHeight;
+        if (fMax <= 0 || tMax <= 0) return;
+        activeScroller = source;
+        to.scrollTop = (from.scrollTop / fMax) * tMax;
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => { activeScroller = null; }, 60);
+      }
+
+      input.addEventListener('scroll', () => doSyncScroll('editor'));
+      previewPane.addEventListener('scroll', () => doSyncScroll('preview'));
+      input.addEventListener('input', render);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const s = input.selectionStart;
+          const en = input.selectionEnd;
+          input.value = input.value.slice(0, s) + '  ' + input.value.slice(en);
+          input.setSelectionRange(s + 2, s + 2);
+          render();
+        } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
+          const k = e.key.toLowerCase();
+          if (k === 'b') { e.preventDefault(); wrapSyntax('**', '**', 'bold text'); }
+          else if (k === 'i') { e.preventDefault(); wrapSyntax('*', '*', 'italic text'); }
+          else if (k === 'k') { e.preventDefault(); wrapSyntax('[', '](https://example.com)', 'link text'); }
+        }
+      });
+
+      syncBtn.addEventListener('click', () => {
+        syncScroll = !syncScroll;
+        syncBtn.classList.toggle('active', syncScroll);
+        syncBtn.setAttribute('aria-pressed', String(syncScroll));
+        syncBtn.textContent = syncScroll ? 'Sync Scroll: On' : 'Sync Scroll: Off';
+      });
+
+      document.getElementById('sample-btn').addEventListener('click', () => {
+        input.value = SAMPLE;
+        render();
+      });
+      document.getElementById('clear-btn').addEventListener('click', () => {
+        input.value = '';
+        render();
+      });
+
+      tabPreview.addEventListener('click', () => {
+        rightView = 'preview';
+        tabPreview.classList.add('active');
+        tabHtml.classList.remove('active');
+        render();
+      });
+      tabHtml.addEventListener('click', () => {
+        rightView = 'html';
+        tabHtml.classList.add('active');
+        tabPreview.classList.remove('active');
+        render();
+      });
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(lastGeneratedHtml);
+        } catch (_) {
+          const t = document.createElement('textarea');
+          t.value = lastGeneratedHtml;
+          document.body.appendChild(t);
+          t.select();
+          document.execCommand('copy');
+          document.body.removeChild(t);
+        }
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = 'Copy HTML'; }, 1600);
+      });
+
+      exportBtn.addEventListener('click', () => {
+        const doc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exported Markdown Document</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 40px auto; padding: 0 24px; line-height: 1.7; color: #0f172a; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 10px; overflow-x: auto; }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    blockquote { border-left: 4px solid #10b981; margin: 1em 0; padding: 8px 16px; background: #f8fafc; }
+    table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 12px; }
+    img { max-width: 100%; border-radius: 8px; }
+  </style>
+</head>
+<body>
+${lastGeneratedHtml}
+</body>
+</html>\n`;
+        const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'markdown-export.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      input.value = SAMPLE;
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Free Online Regex Tester &amp; Cheat Sheet</title>
+    <meta
+      name="description"
+      content="Test and debug regular expressions instantly with real-time highlighting and match groups."
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = { darkMode: 'class' };
+    </script>
+  </head>
+  <body class="min-h-screen bg-[#090C10] text-[#F3F6F9] antialiased">
+    <main class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      <header class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+          Developer Tools · Native JS RegExp
+        </p>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+          Free Online Regex Tester &amp; Cheat Sheet
+        </h1>
+        <p class="max-w-3xl text-sm sm:text-base text-slate-300">
+          Test and debug regular expressions instantly with real-time highlighting and match groups.
+        </p>
+      </header>
+
+      <div class="grid gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-8 space-y-5">
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] p-5 space-y-4">
+            <div class="space-y-2">
+              <label for="pattern" class="block text-xs font-bold uppercase tracking-wide text-slate-200">
+                Regular Expression Pattern
+              </label>
+              <div class="flex items-center rounded-xl border border-[#1B263B] bg-[#0A101D] px-3">
+                <span class="font-mono font-bold text-slate-400">/</span>
+                <input
+                  id="pattern"
+                  type="text"
+                  value="([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})"
+                  spellcheck="false"
+                  class="h-11 w-full bg-transparent px-2 font-mono text-sm text-emerald-200 focus:outline-none"
+                />
+                <span id="flags-badge" class="font-mono text-sm font-bold text-emerald-400">/g</span>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-xs font-semibold text-slate-300">Flags Selector</p>
+              <div id="flags" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <div id="error-box" role="alert" class="hidden rounded-xl border-2 border-red-500/60 bg-red-950/35 px-4 py-3 text-sm font-medium text-red-200"></div>
+          <div id="match-count" role="status" class="rounded-xl border border-[#1B263B] bg-[#0D1424] px-4 py-2.5 text-sm font-semibold text-slate-100"></div>
+
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] overflow-hidden">
+            <div class="border-b border-[#1B263B] bg-[#0A101D] px-4 py-2.5">
+              <label for="test-str" class="text-xs font-bold uppercase tracking-wide text-slate-200">Test String Input</label>
+            </div>
+            <textarea
+              id="test-str"
+              rows="7"
+              spellcheck="false"
+              class="w-full resize-y bg-[#0A101D] p-4 font-mono text-xs sm:text-[13px] leading-6 text-slate-100 focus:outline-none"
+            >Contact support@smarttools.pk or billing@example.com for help.
+Invalid examples: user@, @domain.com.</textarea>
+          </div>
+
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] overflow-hidden">
+            <div class="border-b border-[#1B263B] bg-[#0A101D] px-4 py-2.5">
+              <h2 class="text-xs font-bold uppercase tracking-wide text-slate-200">Real-Time Match Highlighting</h2>
+            </div>
+            <div id="highlight" class="min-h-[120px] whitespace-pre-wrap break-words bg-[#090D16] p-4 font-mono text-xs sm:text-[13px] leading-7 text-slate-200"></div>
+          </div>
+
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] overflow-hidden">
+            <div class="border-b border-[#1B263B] bg-[#0A101D] px-4 py-2.5">
+              <h2 class="text-xs font-bold uppercase tracking-wide text-slate-200">Match Groups Table</h2>
+            </div>
+            <div id="groups-table" class="overflow-x-auto"></div>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-4">
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-white">Quick Reference Cheat Sheet</h2>
+              <p class="text-xs text-slate-400">Click any token to append it to your pattern.</p>
+            </div>
+            <div id="cheat-sheet" class="space-y-3"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const FLAGS = [
+        { f: 'g', label: 'Global' },
+        { f: 'i', label: 'Case-insensitive' },
+        { f: 'm', label: 'Multiline' },
+        { f: 's', label: 'DotAll' },
+        { f: 'u', label: 'Unicode' },
+      ];
+      const CHEAT = [
+        { token: '.', desc: 'Any char except newline' },
+        { token: '\\d', desc: 'Digit (0–9)' },
+        { token: '\\w', desc: 'Word char' },
+        { token: '\\s', desc: 'Whitespace' },
+        { token: '[abc]', desc: 'Character set' },
+        { token: '^', desc: 'Start of line' },
+        { token: '$', desc: 'End of line' },
+        { token: '\\b', desc: 'Word boundary' },
+        { token: '*', desc: '0 or more' },
+        { token: '+', desc: '1 or more' },
+        { token: '?', desc: '0 or 1' },
+        { token: '{n,m}', desc: 'n to m times' },
+        { token: '(abc)', desc: 'Capture group' },
+        { token: '(?:abc)', desc: 'Non-capturing' },
+        { token: 'a|b', desc: 'Alternation' },
+      ];
+
+      const activeFlags = new Set(['g']);
+      const patternEl = document.getElementById('pattern');
+      const testEl = document.getElementById('test-str');
+      const flagsEl = document.getElementById('flags');
+      const flagsBadge = document.getElementById('flags-badge');
+      const errorBox = document.getElementById('error-box');
+      const matchCount = document.getElementById('match-count');
+      const highlightEl = document.getElementById('highlight');
+      const groupsEl = document.getElementById('groups-table');
+      const cheatEl = document.getElementById('cheat-sheet');
+
+      function escHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderFlags() {
+        flagsEl.innerHTML = '';
+        FLAGS.forEach(({ f, label }) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const on = activeFlags.has(f);
+          btn.className = on
+            ? 'rounded-lg border border-emerald-500 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer'
+            : 'rounded-lg border border-[#1B263B] bg-[#0A101D] px-3 py-1.5 text-xs font-semibold text-slate-300 cursor-pointer';
+          btn.textContent = f + ' ' + label;
+          btn.onclick = () => {
+            if (activeFlags.has(f)) activeFlags.delete(f);
+            else activeFlags.add(f);
+            renderFlags();
+            evaluate();
+          };
+          flagsEl.appendChild(btn);
+        });
+        flagsBadge.textContent = '/' + Array.from(activeFlags).join('');
+      }
+
+      function renderCheat() {
+        CHEAT.forEach(({ token, desc }) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'flex w-full items-center justify-between gap-2 rounded-lg border border-[#1B263B] bg-[#0A101D] px-3 py-2 text-left hover:bg-emerald-950/30 cursor-pointer';
+          btn.innerHTML = '<code class="font-mono text-xs font-bold text-emerald-300">' + escHtml(token) + '</code><span class="text-xs text-slate-400">' + escHtml(desc) + '</span>';
+          btn.onclick = () => {
+            patternEl.value += token;
+            evaluate();
+          };
+          cheatEl.appendChild(btn);
+        });
+      }
+
+      function evaluate() {
+        const pat = patternEl.value;
+        const str = testEl.value;
+        const flagStr = Array.from(activeFlags).join('');
+        if (!pat) {
+          errorBox.classList.add('hidden');
+          matchCount.textContent = 'Matches Found: 0';
+          highlightEl.textContent = str;
+          groupsEl.innerHTML = '<p class="p-4 text-sm text-slate-400">Enter a regex pattern above.</p>';
+          return;
+        }
+        try {
+          const re = new RegExp(pat, flagStr);
+          const matches = [];
+          if (activeFlags.has('g')) {
+            let m;
+            while ((m = re.exec(str)) !== null && matches.length < 500) {
+              matches.push(m);
+              if (m[0].length === 0) {
+                re.lastIndex++;
+                if (re.lastIndex > str.length) break;
+              }
+            }
+          } else {
+            const m = re.exec(str);
+            if (m) matches.push(m);
+          }
+
+          errorBox.classList.add('hidden');
+          matchCount.innerHTML = 'Matches Found: <strong class="text-emerald-400">' + matches.length + '</strong>';
+
+          let cursor = 0, html = '';
+          matches.forEach((m, i) => {
+            if (m.index < cursor) return;
+            html += escHtml(str.slice(cursor, m.index));
+            const cls = i % 2 === 0
+              ? 'bg-emerald-500/40 text-emerald-100 rounded px-0.5'
+              : 'bg-sky-500/40 text-sky-100 rounded px-0.5';
+            html += '<mark class="' + cls + '">' + escHtml(m[0]) + '</mark>';
+            cursor = m.index + m[0].length;
+          });
+          html += escHtml(str.slice(cursor));
+          highlightEl.innerHTML = html;
+
+          if (matches.length === 0) {
+            groupsEl.innerHTML = '<p class="p-4 text-sm text-slate-400">No matches found.</p>';
+            return;
+          }
+          const maxG = Math.max(...matches.map((m) => m.length - 1));
+          let th = '<th class="px-3.5 py-2 text-left">#</th><th class="px-3.5 py-2 text-left">Index</th><th class="px-3.5 py-2 text-left">Group 0</th>';
+          for (let g = 1; g <= maxG; g++) th += '<th class="px-3.5 py-2 text-left">Group ' + g + '</th>';
+          const rows = matches.map((m, i) => {
+            let tds = '<td class="px-3.5 py-2 text-slate-500">' + (i + 1) + '</td><td class="px-3.5 py-2 text-slate-500">' + m.index + '</td><td class="px-3.5 py-2 font-semibold text-emerald-400">' + escHtml(m[0]) + '</td>';
+            for (let g = 1; g <= maxG; g++) {
+              tds += '<td class="px-3.5 py-2 text-slate-200">' + (m[g] === undefined ? '<em class="text-slate-500">undefined</em>' : escHtml(m[g])) + '</td>';
+            }
+            return '<tr class="border-t border-[#1B263B]">' + tds + '</tr>';
+          }).join('');
+          groupsEl.innerHTML = '<table class="w-full font-mono text-xs sm:text-sm"><thead class="bg-[#0A101D] text-slate-300"><tr>' + th + '</tr></thead><tbody>' + rows + '</tbody></table>';
+        } catch (e) {
+          errorBox.textContent = 'Regex Error: ' + (e.message || 'Invalid expression');
+          errorBox.classList.remove('hidden');
+          matchCount.textContent = 'Matches Found: 0';
+          highlightEl.textContent = str;
+          groupsEl.innerHTML = '<p class="p-4 text-sm text-slate-400">Fix the regex error above.</p>';
+        }
+      }
+
+      patternEl.addEventListener('input', evaluate);
+      testEl.addEventListener('input', evaluate);
+      renderFlags();
+      renderCheat();
+      evaluate();
+    </script>
+  </body>
+</html>

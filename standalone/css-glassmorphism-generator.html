@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Free CSS Glassmorphism &amp; Gradient Generator</title>
+    <meta
+      name="description"
+      content="Generate modern glassmorphism and gradient CSS code with live preview. Copy and paste ready."
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = { darkMode: 'class' };
+    </script>
+    <style>
+      :root {
+        --glass-bg: rgba(255, 255, 255, 0.16);
+        --glass-blur: 16px;
+        --glass-radius: 20px;
+        --glass-border: 1px solid rgba(255, 255, 255, 0.24);
+        --glass-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+        --bg-gradient: linear-gradient(135deg, #059669, #0f172a);
+      }
+      .preview-stage {
+        background: var(--bg-gradient);
+      }
+      .preview-glass {
+        background: var(--glass-bg);
+        backdrop-filter: blur(var(--glass-blur));
+        -webkit-backdrop-filter: blur(var(--glass-blur));
+        border-radius: var(--glass-radius);
+        border: var(--glass-border);
+        box-shadow: var(--glass-shadow);
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-[#090C10] text-[#F3F6F9] antialiased">
+    <main class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      <header class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+          Developer Tools · CSS Variables + JS
+        </p>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+          Free CSS Glassmorphism &amp; Gradient Generator
+        </h1>
+        <p class="max-w-3xl text-sm sm:text-base text-slate-300">
+          Generate modern glassmorphism and gradient CSS code with live preview. Copy and paste ready.
+        </p>
+      </header>
+
+      <div id="presets" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+
+      <div class="grid gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="preview-stage relative flex min-h-[340px] items-center justify-center overflow-hidden rounded-2xl border border-[#1B263B] p-8">
+            <div class="pointer-events-none absolute -top-10 -left-10 h-44 w-44 rounded-full bg-white/30 blur-xl"></div>
+            <div class="pointer-events-none absolute bottom-6 right-8 h-36 w-36 rounded-full bg-emerald-300/40 blur-lg"></div>
+            <div class="preview-glass relative z-10 w-full max-w-md p-7 text-white">
+              <p class="text-[11px] font-bold uppercase tracking-widest opacity-80">Live Preview</p>
+              <h2 class="mt-2 text-2xl font-extrabold">Glassmorphism Card</h2>
+              <p class="mt-2 text-sm opacity-90">
+                Adjust blur, transparency, border radius, shadow, and gradient colors in real time.
+              </p>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] overflow-hidden">
+            <div class="flex items-center justify-between border-b border-[#1B263B] bg-[#0A101D] px-4 py-2.5">
+              <h2 class="text-xs font-bold uppercase tracking-wide text-slate-200">Generated CSS Code</h2>
+              <button id="copy-btn" type="button" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">
+                Copy
+              </button>
+            </div>
+            <pre class="overflow-x-auto bg-slate-950 p-4 font-mono text-xs sm:text-[13px] leading-6 text-emerald-300"><code id="css-out"></code></pre>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-5">
+          <div class="rounded-xl border border-[#1B263B] bg-[#0D1424] p-5 space-y-4">
+            <h2 class="text-base font-bold text-white">Customize Glass &amp; Gradient</h2>
+
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Blur</span><span id="lbl-blur" class="text-emerald-400">16px</span></span>
+              <input id="blur" type="range" min="0" max="40" value="16" class="w-full accent-emerald-600" />
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Transparency (Opacity)</span><span id="lbl-alpha" class="text-emerald-400">0.16</span></span>
+              <input id="alpha" type="range" min="0" max="90" value="16" class="w-full accent-emerald-600" />
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Border Radius</span><span id="lbl-radius" class="text-emerald-400">20px</span></span>
+              <input id="radius" type="range" min="0" max="48" value="20" class="w-full accent-emerald-600" />
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Shadow Intensity</span><span id="lbl-shadow" class="text-emerald-400">35%</span></span>
+              <input id="shadow" type="range" min="0" max="80" value="35" class="w-full accent-emerald-600" />
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Border Opacity</span><span id="lbl-border" class="text-emerald-400">0.24</span></span>
+              <input id="border" type="range" min="0" max="100" value="24" class="w-full accent-emerald-600" />
+            </label>
+
+            <div class="grid grid-cols-3 gap-3 pt-2 border-t border-[#1B263B]">
+              <label class="space-y-1 text-xs font-medium text-slate-300">Glass Tint
+                <input id="tint" type="color" value="#ffffff" class="h-10 w-full rounded-lg border border-[#1B263B] bg-transparent p-1 cursor-pointer" />
+              </label>
+              <label class="space-y-1 text-xs font-medium text-slate-300">Color 1
+                <input id="c1" type="color" value="#059669" class="h-10 w-full rounded-lg border border-[#1B263B] bg-transparent p-1 cursor-pointer" />
+              </label>
+              <label class="space-y-1 text-xs font-medium text-slate-300">Color 2
+                <input id="c2" type="color" value="#0f172a" class="h-10 w-full rounded-lg border border-[#1B263B] bg-transparent p-1 cursor-pointer" />
+              </label>
+            </div>
+
+            <label class="block space-y-1 text-xs font-semibold">
+              <span class="flex justify-between"><span>Gradient Angle</span><span id="lbl-angle" class="text-emerald-400">135°</span></span>
+              <input id="angle" type="range" min="0" max="360" value="135" class="w-full accent-emerald-600" />
+            </label>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const PRESETS = [
+        { name: 'Frosted Emerald', blur: 16, alpha: 16, radius: 20, shadow: 35, border: 24, tint: '#ffffff', c1: '#059669', c2: '#0f172a', angle: 135 },
+        { name: 'Sunset Prism', blur: 14, alpha: 22, radius: 24, shadow: 30, border: 32, tint: '#ffffff', c1: '#f43f5e', c2: '#4f46e5', angle: 120 },
+        { name: 'Midnight Obsidian', blur: 20, alpha: 42, radius: 16, shadow: 55, border: 16, tint: '#0f172a', c1: '#0284c7', c2: '#090c10', angle: 150 },
+        { name: 'Arctic Crystal', blur: 12, alpha: 28, radius: 18, shadow: 22, border: 40, tint: '#e0f2fe', c1: '#06b6d4', c2: '#3b82f6', angle: 135 },
+      ];
+
+      const els = {
+        blur: document.getElementById('blur'),
+        alpha: document.getElementById('alpha'),
+        radius: document.getElementById('radius'),
+        shadow: document.getElementById('shadow'),
+        border: document.getElementById('border'),
+        tint: document.getElementById('tint'),
+        c1: document.getElementById('c1'),
+        c2: document.getElementById('c2'),
+        angle: document.getElementById('angle'),
+        cssOut: document.getElementById('css-out'),
+        copyBtn: document.getElementById('copy-btn'),
+      };
+
+      function hexToRgb(hex) {
+        const num = parseInt(hex.replace('#', ''), 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function update() {
+        const blur = Number(els.blur.value);
+        const alpha = +(Number(els.alpha.value) / 100).toFixed(2);
+        const radius = Number(els.radius.value);
+        const shadow = Number(els.shadow.value);
+        const borderA = +(Number(els.border.value) / 100).toFixed(2);
+        const angle = Number(els.angle.value);
+        const { r, g, b } = hexToRgb(els.tint.value);
+
+        const bg = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        const bdr = `1px solid rgba(255, 255, 255, ${borderA})`;
+        const shd = shadow > 0
+          ? `0 ${Math.round(4 + shadow * 0.22)}px ${Math.round(12 + shadow * 0.45)}px rgba(0, 0, 0, ${(shadow / 100).toFixed(2)})`
+          : 'none';
+        const grad = `linear-gradient(${angle}deg, ${els.c1.value}, ${els.c2.value})`;
+
+        const root = document.documentElement.style;
+        root.setProperty('--glass-bg', bg);
+        root.setProperty('--glass-blur', blur + 'px');
+        root.setProperty('--glass-radius', radius + 'px');
+        root.setProperty('--glass-border', bdr);
+        root.setProperty('--glass-shadow', shd);
+        root.setProperty('--bg-gradient', grad);
+
+        document.getElementById('lbl-blur').textContent = blur + 'px';
+        document.getElementById('lbl-alpha').textContent = alpha;
+        document.getElementById('lbl-radius').textContent = radius + 'px';
+        document.getElementById('lbl-shadow').textContent = shadow + '%';
+        document.getElementById('lbl-border').textContent = borderA;
+        document.getElementById('lbl-angle').textContent = angle + '°';
+
+        els.cssOut.textContent =
+`:root {
+  --glass-bg: ${bg};
+  --glass-blur: ${blur}px;
+  --glass-radius: ${radius}px;
+  --glass-border: ${bdr};
+  --glass-shadow: ${shd};
+  --bg-gradient: ${grad};
+}
+
+.glass-background {
+  background: var(--bg-gradient);
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-radius: var(--glass-radius);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}`;
+      }
+
+      const presetsEl = document.getElementById('presets');
+      PRESETS.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rounded-xl border border-[#1B263B] bg-[#0D1424] hover:border-emerald-500 p-3.5 text-left cursor-pointer';
+        btn.innerHTML = `<div class="flex items-center justify-between"><span class="text-sm font-bold text-white">${p.name}</span><span class="h-4 w-4 rounded-full border border-white/40" style="background:linear-gradient(135deg,${p.c1},${p.c2})"></span></div>`;
+        btn.onclick = () => {
+          Object.keys(p).forEach((k) => { if (els[k]) els[k].value = p[k]; });
+          update();
+        };
+        presetsEl.appendChild(btn);
+      });
+
+      ['blur', 'alpha', 'radius', 'shadow', 'border', 'tint', 'c1', 'c2', 'angle'].forEach((k) =>
+        els[k].addEventListener('input', update),
+      );
+      els.copyBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(els.cssOut.textContent); } catch {}
+        els.copyBtn.textContent = 'Copied!';
+        setTimeout(() => (els.copyBtn.textContent = 'Copy'), 1800);
+      });
+      update();
+    </script>
+  </body>
+</html>
