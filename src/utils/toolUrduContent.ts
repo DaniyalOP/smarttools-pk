@@ -516,6 +516,32 @@ const BATCH_1_URDU_CONTENT: Record<string, ToolUrduContent> = {
       },
     ],
   },
+  // Finance: WAPDA Electricity Bill Calculator Pakistan 2026
+  'wapda-electricity-bill-calculator': {
+    heading: 'اردو میں رہنمائی',
+    whatIsHeading: 'یہ ٹول کیا ہے؟',
+    whatIsParagraph:
+      'اپنا ماہانہ بجلی کا خرچ پہلے سے جاننے کے لیے واپڈا بجلی بل کیلکولیٹر پاکستان (WAPDA electricity bill calculator Pakistan) استعمال کریں۔ اس ٹول میں صارف کی پانچ اقسام (Lifeline، Protected، Normal، Commercial اور Industrial)، انرجی چارجز، فیول پرائس ایڈجسٹمنٹ (FPA)، الیکٹرسٹی ڈیوٹی (1.5%)، ٹی وی فیس (35 روپے) اور GST (17%) کی مکمل تفصیل، ہر چارج کی اردو وضاحت اور PDF ڈاؤنلوڈ کی سہولت موجود ہے۔ پورا حساب 100 فیصد آپ کے براؤزر میں ہوتا ہے۔',
+    howToHeading: 'استعمال کا طریقہ',
+    steps: [
+      'اپنے ماہانہ استعمال شدہ یونٹس (Units Consumed) درج کریں یا فوری یونٹس کے بٹن میں سے کوئی نمبر منتخب کریں۔',
+      'صارف کی قسم (Lifeline، Protected، Normal، Commercial یا Industrial) منتخب کریں؛ ضرورت ہو تو اوپر سے اردو یا انگریزی زبان تبدیل کریں۔',
+      'سبز باکس میں کل بل چیک کریں، نیچے ہر چارج کا مکمل بریک ڈاؤن و اردو وضاحت پڑھیں اور چاہیں تو PDF ڈاؤنلوڈ کر لیں۔',
+    ],
+    faqsHeading: 'اکثر پوچھے گئے سوالات',
+    faqs: [
+      {
+        question: 'اس واپڈا بل کیلکولیٹر میں کون سے ٹیکس اور فیسیں شامل ہیں؟',
+        answer:
+          'اس حساب میں Energy Charges، فی یونٹ 5 روپے FPA، انرجی چارجز پر 1.5% الیکٹرسٹی ڈیوٹی، مقررہ 35 روپے ٹی وی فیس اور 17% GST شامل ہیں۔',
+      },
+      {
+        question: 'کیا یہ بل سرکاری DISCO/NEPRA بل کے برابر ہوتا ہے؟',
+        answer:
+          'یہ دیے گئے ریٹس پر مبنی ایک تخمینہ ہے۔ اصل بل میں نئے NEPRA ٹیرف، فکسڈ چارجز یا اضافی سرچارجز کا فرق ہو سکتا ہے، اس لیے ہمیشہ اپنا تازہ بل چیک کریں۔',
+      },
+    ],
+  },
 };
 
 export function getToolUrduContent(slug: string): ToolUrduContent | undefined {

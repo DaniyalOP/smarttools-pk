@@ -2261,6 +2261,35 @@ export const TOOLS: ToolDefinition[] = [
     ],
   },
   {
+    slug: 'wapda-electricity-bill-calculator',
+    name: 'WAPDA Electricity Bill Calculator Pakistan 2026',
+    shortDescription: 'Calculate your WAPDA electricity bill with Energy Charges, FPA, Electricity Duty, TV Fee, GST, Urdu explanations, and PDF download.',
+    description: 'Bilingual Urdu & English WAPDA Electricity Bill Calculator for Pakistan 2026. Choose Lifeline, Protected, Normal, Commercial, or Industrial tariff to calculate Energy Charges, Fuel Adjustment (FPA), Electricity Duty (1.5%), TV Fee (Rs. 35), GST (17%), and Total Bill with downloadable PDF report.',
+    metaTitle: 'WAPDA Electricity Bill Calculator Pakistan 2026',
+    metaDescription: 'Calculate your WAPDA electricity bill with complete breakdown including Energy Charges, FPA, Electricity Duty, TV Fee, GST, and Urdu explanations.',
+    category: 'finance',
+    secondaryCategories: ['calculator-tools'],
+    suite: 'calculator',
+    keywords: ['wapda', 'electricity bill', 'pakistan', '2026', 'bijli bill', 'fpa', 'gst', 'tv fee', 'بجلی بل'],
+    popular: true,
+    recentlyAdded: true,
+    status: 'live',
+    faqs: [
+      {
+        question: 'Which consumer types are supported in the WAPDA bill calculator?',
+        answer: 'It supports Lifeline (Rs. 15/unit), Protected (Rs. 25/unit), Normal (Rs. 45/unit), Commercial (Rs. 65/unit), and Industrial (Rs. 55/unit).',
+      },
+      {
+        question: 'What charges are included in the total WAPDA bill breakdown?',
+        answer: 'The bill includes Energy Charges, Fuel Price Adjustment (Rs. 5/unit), Electricity Duty (1.5%), fixed TV Fee (Rs. 35), and GST (17%).',
+      },
+      {
+        question: 'Can I view charge explanations in Urdu and download a PDF?',
+        answer: 'Yes. Toggle between Urdu and English at the top of the calculator and click Download PDF to save a crisp A4 report in your selected language.',
+      },
+    ],
+  },
+  {
     slug: 'loan-emi-calculator',
     name: 'Loan / EMI & Markup Calculator',
     shortDescription: 'Calculate monthly installments, total markup, and export an amortization CSV schedule.',
